@@ -1,0 +1,61 @@
+.clock {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 100%;
+  min-height: 0;
+  container-type: size;
+  overflow: hidden;
+}
+
+.clock-digits {
+  font-family: var(--font-timer);
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+  /* Fills the panel: limited by both its width and its height. */
+  font-size: clamp(16px, min(18cqw, 45cqh), 160px);
+  line-height: 1;
+  white-space: nowrap;
+}
+
+.clock-date {
+  color: var(--muted);
+  font-size: clamp(11px, min(5cqw, 9cqh), 20px);
+}
+
+.clock-face {
+  width: min(100cqw, 82cqh);
+  height: auto;
+  max-height: 100%;
+  min-height: 0;
+  flex: 0 1 auto;
+}
+
+.clock-rim {
+  fill: none;
+  stroke: var(--border);
+  stroke-width: 1.5;
+}
+
+.clock-tick {
+  stroke: var(--muted);
+  stroke-width: 1.4;
+  stroke-linecap: round;
+}
+
+.clock-hour,
+.clock-minute {
+  stroke: var(--text);
+  stroke-linecap: round;
+}
+
+.clock-second {
+  stroke: var(--accent);
+  stroke-linecap: round;
+}
+
+.clock-pin {
+  fill: var(--text);
+}

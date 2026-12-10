@@ -1,0 +1,38 @@
+/* Above the theme background (which paints on the canvas), below all app content. */
+.wallpaper {
+  position: fixed;
+  inset: 0;
+  z-index: -1;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.wallpaper-art,
+.wallpaper-fill,
+.wallpaper-canvas,
+.wallpaper-dim {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+
+.wallpaper-dim {
+  background: #000;
+}
+
+/* A wallpaper can be bright or busy: give translucent panels a little body so text stays readable. */
+html[data-wallpaper='on'] .card,
+html[data-wallpaper='on'] .sidebar,
+html[data-wallpaper='on'] .toast {
+  background-image: linear-gradient(color-mix(in srgb, var(--bg) 38%, transparent), color-mix(in srgb, var(--bg) 38%, transparent));
+}
+
+html[data-wallpaper='on'][data-style='terminal'] .card,
+html[data-wallpaper='on'][data-style='terminal'] .sidebar {
+  background-color: color-mix(in srgb, var(--bg) 78%, transparent);
+}
+
+html[data-wallpaper='on'][data-style='terminal'] .topbar {
+  background-color: color-mix(in srgb, var(--bg) 78%, transparent);
+}

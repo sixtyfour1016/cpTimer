@@ -1,0 +1,124 @@
+{
+  "version": 1,
+  "themes": [
+    {
+      "id": "cstimer-classic",
+      "name": "Aurora Dawn",
+      "author": "cpTimer staging palette",
+      "description": "A cool, high-contrast light palette with clean white surfaces.",
+      "file": "cstimer-classic.json",
+      "preview": {
+        "bg": "#eaf4f5",
+        "panel": "#ffffff",
+        "text": "#102a30",
+        "accent": "#126b77"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    },
+    {
+      "id": "cstimer-yellow",
+      "name": "Citrus Paper",
+      "author": "cpTimer staging palette",
+      "description": "A warm pale palette with deep olive controls and clear text.",
+      "file": "cstimer-yellow.json",
+      "preview": {
+        "bg": "#f7f4df",
+        "panel": "#fffef6",
+        "text": "#2c281a",
+        "accent": "#665400"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    },
+    {
+      "id": "cstimer-maroon",
+      "name": "Berry Bloom",
+      "author": "cpTimer staging palette",
+      "description": "A soft berry accent over pale, readable surfaces.",
+      "file": "cstimer-maroon.json",
+      "preview": {
+        "bg": "#f8edf3",
+        "panel": "#fff8fc",
+        "text": "#2b1b27",
+        "accent": "#8d365f"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    },
+    {
+      "id": "cstimer-black",
+      "name": "Graphite Night",
+      "author": "cpTimer staging palette",
+      "description": "A deep blue-grey palette with cool, high-contrast accents.",
+      "file": "cstimer-black.json",
+      "preview": {
+        "bg": "#121822",
+        "panel": "#202a38",
+        "text": "#e7eef8",
+        "accent": "#a5c7ff"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    },
+    {
+      "id": "cstimer-white",
+      "name": "Chalk",
+      "author": "cpTimer staging palette",
+      "description": "A quiet blue-white palette with deep slate text.",
+      "file": "cstimer-white.json",
+      "preview": {
+        "bg": "#f1f4fa",
+        "panel": "#fcfdff",
+        "text": "#182234",
+        "accent": "#345da8"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    },
+    {
+      "id": "solarized-dark",
+      "name": "Firefly",
+      "author": "cpTimer staging palette",
+      "description": "A low-glare woodland palette with bright green accents.",
+      "file": "solarized-dark.json",
+      "preview": {
+        "bg": "#151a11",
+        "panel": "#222b1b",
+        "text": "#eef4e8",
+        "accent": "#a6cc70"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    },
+    {
+      "id": "solarized-light",
+      "name": "Tideglass",
+      "author": "cpTimer staging palette",
+      "description": "A pale blue-green palette with deep teal links and controls.",
+      "file": "solarized-light.json",
+      "preview": {
+        "bg": "#e7f1f3",
+        "panel": "#f7fcfd",
+        "text": "#173036",
+        "accent": "#176a73"
+      },
+      "contains": [
+        "colours",
+        "fonts"
+      ]
+    }
+  ]
+}

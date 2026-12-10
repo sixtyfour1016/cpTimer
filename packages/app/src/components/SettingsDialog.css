@@ -1,0 +1,686 @@
+/* Settings dialog. Surface styles (soft / glass / terminal) are handled at the bottom. */
+
+.modal.settings-dialog {
+  /* Wide, like csTimer's options window: room for a two-column panel editor and long option lists. */
+  width: min(1100px, calc(100vw - 48px));
+}
+
+/* A fixed height, so the tab list never jumps when a tab has more or fewer rows. */
+.settings-layout {
+  display: grid;
+  grid-template-columns: 172px minmax(0, 1fr);
+  gap: 28px;
+  height: min(760px, calc(100vh - 140px));
+}
+
+/* ---- tab list ------------------------------------------------------------ */
+
+.settings-dialog .tabs {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  align-content: start;
+}
+
+.settings-dialog .tabs button[role='tab'] {
+  position: relative;
+  justify-content: flex-start;
+  width: 100%;
+  padding: 8px 12px;
+  border: none;
+  border-radius: var(--radius-sm);
+  background: transparent;
+  box-shadow: none;
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
+  color: var(--muted);
+  font-weight: 500;
+  white-space: nowrap;
+  transform: none;
+}
+
+@media (hover: hover) {
+  .settings-dialog .tabs button[role='tab'][aria-selected='false']:hover {
+    background: color-mix(in srgb, var(--text) 7%, transparent);
+    color: var(--text);
+  }
+}
+
+.settings-dialog .tabs button[role='tab'][aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+  color: var(--text);
+  font-weight: 650;
+}
+
+.settings-dialog .tabs button[role='tab'][aria-selected='true']::before {
+  content: '';
+  position: absolute;
+  left: 3px;
+  top: 8px;
+  bottom: 8px;
+  width: 3px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.settings-dialog .tabs button[role='tab']:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: -2px;
+}
+
+/* ---- panel & rows -------------------------------------------------------- */
+
+.tab-panel {
+  display: grid;
+  align-content: start;
+  gap: 0;
+  min-height: 0;
+  overflow-y: auto;
+  padding-right: 6px;
+}
+
+.tab-intro {
+  margin: 0 0 8px;
+}
+
+.setting-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px 20px;
+  padding: 14px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Long hints or wide controls: text gets the full width, the control sits below. */
+.setting-row.stacked {
+  grid-template-columns: minmax(0, 1fr);
+  align-items: start;
+}
+
+.setting-text {
+  min-width: 0;
+}
+
+.setting-label {
+  font-weight: 550;
+}
+
+.setting-hint {
+  margin-top: 2px;
+  font-size: 13px;
+  line-height: 1.45;
+  color: var(--muted);
+  max-width: 52ch;
+}
+
+.setting-control {
+  min-width: 0;
+}
+
+.stacked .setting-control {
+  container: setting / inline-size;
+  justify-self: stretch;
+  max-width: 100%;
+}
+
+/* Wide choices share the row evenly and fall back to a tidy grid when it is narrow. */
+.stacked .segmented {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  width: 100%;
+}
+
+.stacked .segmented[data-count='2'] {
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.stacked .segmented[data-count='3'] {
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+@container setting (max-width: 480px) {
+  .stacked .segmented[data-count='4'] {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+}
+
+.stacked .segmented button {
+  justify-content: center;
+  text-align: center;
+}
+
+.button-row,
+.accent-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+
+.setting-control .select-trigger {
+  min-width: 190px;
+}
+
+/* ---- accent colour ------------------------------------------------------- */
+
+.accent-picker {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 12px 4px 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  cursor: pointer;
+}
+
+.accent-picker:hover {
+  border-color: color-mix(in srgb, var(--text) 30%, var(--border));
+}
+
+.accent-picker input[type='color'] {
+  width: 36px;
+  height: 28px;
+  border-radius: calc(var(--radius-sm) - 2px);
+}
+
+.accent-hex {
+  font: 600 13px/1 var(--font-ui);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: 0.02em;
+}
+
+.accent-edit {
+  font-size: 12px;
+  color: var(--muted);
+}
+
+/* ---- sliders ------------------------------------------------------------- */
+
+.slider {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+
+.slider output {
+  min-width: 4ch;
+  text-align: right;
+  font-size: 13px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+.settings-dialog input[type='range'] {
+  --track: color-mix(in srgb, var(--text) 18%, transparent);
+  appearance: none;
+  -webkit-appearance: none;
+  width: 180px;
+  height: 22px;
+  margin: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.settings-dialog input[type='range']::-webkit-slider-runnable-track {
+  height: 6px;
+  border-radius: 999px;
+  background: linear-gradient(to right, var(--accent) var(--pct, 50%), var(--track) var(--pct, 50%));
+}
+
+.settings-dialog input[type='range']::-moz-range-track {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--track);
+}
+
+.settings-dialog input[type='range']::-moz-range-progress {
+  height: 6px;
+  border-radius: 999px;
+  background: var(--accent);
+}
+
+.settings-dialog input[type='range']::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  width: 18px;
+  height: 18px;
+  margin-top: -6px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel-strong);
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.35);
+}
+
+.settings-dialog input[type='range']::-moz-range-thumb {
+  width: 14px;
+  height: 14px;
+  border: 2px solid var(--accent);
+  border-radius: 50%;
+  background: var(--panel-strong);
+}
+
+.settings-dialog input[type='range']:focus-visible {
+  outline: none;
+}
+
+.settings-dialog input[type='range']:focus-visible::-webkit-slider-thumb {
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 35%, transparent);
+}
+
+/* ---- theme cards --------------------------------------------------------- */
+
+.theme-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.theme-swatch {
+  display: flex;
+  flex-wrap: nowrap;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  min-width: 0;
+  height: 56px;
+  padding: 0 12px;
+  border-radius: 14px;
+  font-weight: 600;
+  text-align: left;
+  border: 2px solid transparent;
+}
+
+.swatch-name {
+  min-width: 0;
+  overflow: hidden;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.swatch-dot {
+  flex: none;
+  width: 12px;
+  height: 12px;
+  border-radius: 50%;
+}
+
+.theme-swatch[aria-checked='true'] {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--accent) 30%, transparent);
+}
+
+/* ---- data tab ------------------------------------------------------------ */
+
+.danger-zone {
+  margin-top: 24px;
+  padding: 4px 16px 2px;
+  border: 1px solid color-mix(in srgb, var(--danger) 40%, var(--border));
+  border-radius: var(--radius-sm);
+}
+
+.danger-zone h3 {
+  margin: 12px 0 0;
+  font-size: 12px;
+  font-weight: 650;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--danger);
+}
+
+.danger-zone .setting-row {
+  border-bottom: none;
+}
+
+.settings-dialog button.danger-button {
+  color: var(--danger);
+  background: transparent;
+  border: 1px solid color-mix(in srgb, var(--danger) 65%, transparent);
+  box-shadow: none;
+  white-space: nowrap;
+}
+
+.settings-dialog button.danger-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+.settings-dialog button.danger-button:disabled {
+  opacity: 0.45;
+  border-color: var(--border);
+  color: var(--muted);
+  cursor: not-allowed;
+}
+
+/* ---- surface styles ------------------------------------------------------ */
+
+/* Liquid glass: translucent blurred panel instead of an opaque one. */
+html[data-style='glass'] .modal.settings-dialog {
+  background: var(--glass-fill);
+}
+
+html[data-style='glass'] .settings-dialog .tabs button[role='tab'][aria-selected='true'] {
+  background: color-mix(in srgb, #fff 16%, transparent);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.3);
+}
+
+/* Terminal: single 1px rules; selection is a filled row, not a second outline. */
+html[data-style='terminal'] .settings-dialog .tabs button[role='tab'] {
+  background: transparent;
+  color: var(--text);
+}
+
+html[data-style='terminal'] .settings-dialog .tabs button[role='tab'][aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+html[data-style='terminal'] .settings-dialog .tabs button[role='tab'][aria-selected='true']::before {
+  display: none;
+}
+
+@media (hover: hover) {
+  html[data-style='terminal'] .settings-dialog .tabs button[role='tab'][aria-selected='false']:hover {
+    background: color-mix(in srgb, var(--accent) 18%, transparent);
+    color: var(--link, var(--accent));
+  }
+}
+
+/* One outer rule plus 1px hairlines between cells (drawn by the grid gap), never a border per button. */
+html[data-style='terminal'] .settings-dialog .segmented {
+  padding: 0;
+  gap: 1px;
+  border: 1px solid var(--text);
+  background: var(--border);
+}
+
+html[data-style='terminal'] .settings-dialog .segmented button {
+  border: none;
+  background: var(--panel-strong);
+  color: var(--text);
+}
+
+html[data-style='terminal'] .settings-dialog .segmented button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, var(--panel-strong));
+  color: var(--link, var(--accent));
+}
+
+html[data-style='terminal'] .settings-dialog .segmented button[aria-checked='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+html[data-style='terminal'] .settings-dialog .modal-header .icon-button {
+  border: 1px solid var(--border);
+  background: transparent;
+  color: var(--text);
+}
+
+html[data-style='terminal'] .settings-dialog input[type='range']::-webkit-slider-thumb,
+html[data-style='terminal'] .settings-dialog input[type='range']::-webkit-slider-runnable-track {
+  border-radius: 0;
+}
+
+html[data-style='terminal'] .settings-dialog input[type='range']::-moz-range-thumb,
+html[data-style='terminal'] .settings-dialog input[type='range']::-moz-range-track,
+html[data-style='terminal'] .settings-dialog input[type='range']::-moz-range-progress {
+  border-radius: 0;
+}
+
+html[data-style='terminal'] .settings-dialog button.danger-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 14%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+/* ---- phones -------------------------------------------------------------- */
+
+@media (max-width: 720px) {
+  .settings-dialog {
+    width: calc(100vw - 16px);
+    max-width: none;
+  }
+
+  .settings-dialog .modal-body {
+    padding: 16px;
+  }
+
+  .settings-layout {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
+    gap: 14px;
+    height: min(640px, calc(100vh - 120px));
+  }
+
+  /* Every tab visible at once: a 3 x 2 grid, never a scroll strip. */
+  .settings-dialog .tabs {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: var(--radius-sm);
+    background: color-mix(in srgb, var(--text) 4%, transparent);
+  }
+
+  .settings-dialog .tabs button[role='tab'] {
+    justify-content: center;
+    padding: 8px 4px;
+    text-align: center;
+  }
+
+  .settings-dialog .tabs button[role='tab'][aria-selected='true']::before {
+    display: none;
+  }
+
+  .tab-panel {
+    padding-right: 2px;
+  }
+
+  /* Rows stack: label and hint on top, control full width underneath. */
+  .setting-row {
+    grid-template-columns: minmax(0, 1fr);
+    align-items: start;
+  }
+
+  .setting-row:has(> .setting-control > .switch) {
+    grid-template-columns: minmax(0, 1fr) auto;
+    align-items: center;
+  }
+
+  .setting-hint {
+    max-width: none;
+  }
+
+  .setting-control,
+  .stacked .setting-control {
+    justify-self: stretch;
+  }
+
+  .setting-control .select-trigger,
+  .setting-control .select-trigger.select-fill {
+    width: 100%;
+    min-width: 0;
+  }
+
+  /* Short choices share one row; the long ones (stacked rows) become a 2 x 2 grid. */
+  .setting-control .segmented {
+    display: flex;
+    width: 100%;
+  }
+
+  .setting-control .segmented button {
+    flex: 1 1 0;
+  }
+
+  .stacked .setting-control .segmented[data-count='4'] {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .setting-control .segmented button {
+    justify-content: center;
+    padding: 8px 6px;
+    text-align: center;
+    min-width: 0;
+  }
+
+  .slider {
+    width: 100%;
+  }
+
+  .slider input[type='range'] {
+    flex: 1;
+    width: auto;
+    min-width: 0;
+  }
+
+  .theme-grid {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+  }
+
+  .theme-swatch {
+    padding: 0 10px;
+  }
+
+  .button-row > button {
+    flex: 1 1 auto;
+    justify-content: center;
+  }
+
+  .danger-zone {
+    padding: 4px 12px 2px;
+  }
+
+  .danger-zone .setting-control button {
+    width: 100%;
+    justify-content: center;
+  }
+}
+
+html[data-style='glass'] .settings-dialog .modal-header .icon-button {
+  background: color-mix(in srgb, #fff 8%, transparent);
+  border-color: transparent;
+  box-shadow: none;
+}
+
+/* ---- panels tab ---------------------------------------------------------- */
+
+.panels-intro {
+  margin: 0 0 14px;
+}
+
+.panels-layout {
+  display: grid;
+  grid-template-columns: 180px minmax(0, 1fr);
+  gap: 24px;
+  align-items: start;
+}
+
+/* The panel list as a vertical segmented control. */
+.panels-list.segmented {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  height: auto;
+}
+
+.panels-list.segmented button {
+  justify-content: flex-start;
+  padding: 8px 12px;
+}
+
+.panels-form {
+  display: grid;
+  gap: 16px;
+  justify-items: start;
+  min-width: 0;
+}
+
+.panels-form .po-fields {
+  width: 100%;
+}
+
+@media (max-width: 700px) {
+  .panels-layout {
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .panels-list.segmented {
+    flex-direction: row;
+    flex-wrap: wrap;
+  }
+}
+
+/* Section headings inside a tab (Appearance: Global theme, Colours, Fonts, Wallpaper). */
+.settings-section {
+  margin: 18px 0 4px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.settings-section:first-child {
+  margin-top: 0;
+}
+
+/* A theme that brings more than colours and fonts. */
+.swatch-global {
+  margin-left: auto;
+  flex: none;
+  font-size: 10px;
+  font-weight: 700;
+  padding: 2px 6px;
+  border-radius: 999px;
+  border: 1px solid currentColor;
+  opacity: 0.75;
+}
+
+/* ---- search and Defaults (KDE System Settings) ---------------------------- */
+
+.settings-search {
+  width: 100%;
+  margin-bottom: 8px;
+  padding: 7px 10px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: var(--control, var(--panel));
+  color: var(--text);
+  font: inherit;
+}
+
+/* While searching, only matching rows (and the page names above them) show. */
+.tab-panel.searching > :not(.setting-row):not(.plugin-list):not(.search-tab-title):not(.search-empty) {
+  display: none;
+}
+
+.search-tab-title {
+  margin: 14px 0 2px;
+  font-size: 12px;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--muted);
+}
+
+.search-tab-title:first-of-type {
+  margin-top: 0;
+}
+
+.settings-footer {
+  position: sticky;
+  bottom: 0;
+  display: flex;
+  justify-content: flex-start;
+  padding: 12px 0 2px;
+  margin-top: 12px;
+  border-top: 1px solid var(--border);
+  background: var(--panel);
+}

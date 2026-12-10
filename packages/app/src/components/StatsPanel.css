@@ -1,0 +1,4 @@
+/* Wrap the headline cards onto more rows when there are more than three. */
+.stats .stat-cards {
+  grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+}

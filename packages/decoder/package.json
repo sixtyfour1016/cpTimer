@@ -1,0 +1,8 @@
+{
+  "name": "@cube/decoder",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Observations plus scramble to the most likely move sequence",
+  "exports": { ".": "./src/index.ts" }
+}

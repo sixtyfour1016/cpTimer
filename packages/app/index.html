@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
+    <meta name="theme-color" content="#0b0d12" />
+    <meta name="description" content="A speedcubing timer with WCA scrambles, stats, themes and plugins. Works offline." />
+    <link rel="icon" href="/icon.svg" type="image/svg+xml" />
+    <link rel="apple-touch-icon" href="/icon.svg" />
+    <title>cpTimer</title>
+    <script>
+      // The last theme, applied before the app loads, so a light theme never flashes dark (see themes.ts).
+      try {
+        var look = JSON.parse(localStorage.getItem('cptimer-look') || 'null');
+        if (look && typeof look.style === 'string') {
+          var root = document.documentElement;
+          root.style.cssText = look.style;
+          for (var k in look.data) if (/^[a-z]+$/i.test(k)) root.dataset[k] = String(look.data[k]);
+          var bg = root.style.getPropertyValue('--bg');
+          if (bg) document.querySelector('meta[name="theme-color"]').setAttribute('content', bg);
+        }
+      } catch (e) {}
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

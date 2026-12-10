@@ -1,0 +1,654 @@
+{
+  "generatedBy": "node scripts/prepare-third-party-notices.mjs",
+  "packages": [
+    {
+      "name": "@cubing/lazy-promise",
+      "version": "0.1.3",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/MIT-reference.txt"
+      ]
+    },
+    {
+      "name": "@fontsource-variable/inter",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-variable-inter-5.3.0-3b0a5fca3d.txt"
+      ]
+    },
+    {
+      "name": "@fontsource-variable/jetbrains-mono",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-variable-jetbrains-mono-5.3.0-403581b69d.txt"
+      ]
+    },
+    {
+      "name": "@fontsource-variable/outfit",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-variable-outfit-5.3.0-0e5fcef5d9.txt"
+      ]
+    },
+    {
+      "name": "@fontsource-variable/roboto-mono",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-variable-roboto-mono-5.3.0-b489132782.txt"
+      ]
+    },
+    {
+      "name": "@fontsource-variable/space-grotesk",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-variable-space-grotesk-5.3.0-18a4de5238.txt"
+      ]
+    },
+    {
+      "name": "@fontsource/anton",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-anton-5.3.0-9267baca92.txt"
+      ]
+    },
+    {
+      "name": "@fontsource/roboto",
+      "version": "5.3.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/fontsource-roboto-5.3.0-84044c0905.txt"
+      ]
+    },
+    {
+      "name": "@optique/core",
+      "version": "1.4.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/optique-core-1.4.0-186fb62c95.txt"
+      ]
+    },
+    {
+      "name": "@optique/run",
+      "version": "1.4.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/optique-core-1.4.0-186fb62c95.txt"
+      ]
+    },
+    {
+      "name": "@tweenjs/tween.js",
+      "version": "23.1.3",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/tweenjs-tween.js-23.1.3-c95fecd88f.txt"
+      ]
+    },
+    {
+      "name": "@types/dom-mediacapture-transform",
+      "version": "0.1.12",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/types-dom-mediacapture-transform-0.1.12-c2cfccb812.txt"
+      ]
+    },
+    {
+      "name": "@types/dom-webcodecs",
+      "version": "0.1.13",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/types-dom-mediacapture-transform-0.1.12-c2cfccb812.txt"
+      ]
+    },
+    {
+      "name": "@types/stats.js",
+      "version": "0.17.4",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/types-dom-mediacapture-transform-0.1.12-c2cfccb812.txt"
+      ]
+    },
+    {
+      "name": "@types/three",
+      "version": "0.169.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/types-dom-mediacapture-transform-0.1.12-c2cfccb812.txt"
+      ]
+    },
+    {
+      "name": "@types/web-bluetooth",
+      "version": "0.0.22",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/types-dom-mediacapture-transform-0.1.12-c2cfccb812.txt"
+      ]
+    },
+    {
+      "name": "@types/webxr",
+      "version": "0.5.24",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/types-dom-mediacapture-transform-0.1.12-c2cfccb812.txt"
+      ]
+    },
+    {
+      "name": "@webgpu/types",
+      "version": "0.1.74",
+      "license": "BSD-3-Clause",
+      "licenseFiles": [
+        "licenses/webgpu-types-0.1.74-ad88400fc5.txt"
+      ]
+    },
+    {
+      "name": "ansi-regex",
+      "version": "5.0.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "ansi-styles",
+      "version": "4.3.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "camelcase",
+      "version": "5.3.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "cliui",
+      "version": "6.0.0",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/cliui-6.0.0-2dc0465729.txt"
+      ]
+    },
+    {
+      "name": "color-convert",
+      "version": "2.0.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/color-convert-2.0.1-693866fc41.txt"
+      ]
+    },
+    {
+      "name": "color-name",
+      "version": "1.1.4",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/color-name-1.1.4-c064f7a3e3.txt"
+      ]
+    },
+    {
+      "name": "cubing",
+      "version": "0.66.1",
+      "license": "MPL-2.0 OR GPL-3.0-or-later",
+      "licenseFiles": [
+        "licenses/cubing-0.66.1-MPL-2.0.md",
+        "licenses/cs0x7f-4x4-solver-MIT.txt",
+        "licenses/cs0x7f-fto-MIT.txt",
+        "licenses/stats.js-MIT.txt",
+        "licenses/comlink-Apache-2.0.txt",
+        "licenses/twips-MPL-2.0.md",
+        "licenses/cs0x7f-min2phase-MIT.txt"
+      ]
+    },
+    {
+      "name": "decamelize",
+      "version": "1.2.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/decamelize-1.2.0-6fb9754611.txt"
+      ]
+    },
+    {
+      "name": "dexie",
+      "version": "4.4.7",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "licenses/dexie-4.4.7-cb5e8e7e5f.txt",
+        "licenses/dexie-4.4.7-6176d2e8a3.txt"
+      ]
+    },
+    {
+      "name": "dexie-react-hooks",
+      "version": "4.4.0",
+      "license": "Apache-2.0",
+      "licenseFiles": [
+        "licenses/dexie-4.4.7-cb5e8e7e5f.txt"
+      ]
+    },
+    {
+      "name": "dijkstrajs",
+      "version": "1.0.3",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/dijkstrajs-1.0.3-c46324e45a.txt"
+      ]
+    },
+    {
+      "name": "dseg",
+      "version": "0.46.0",
+      "license": "OFL-1.1",
+      "licenseFiles": [
+        "licenses/dseg-0.46.0-c6ee056785.txt"
+      ]
+    },
+    {
+      "name": "emoji-regex",
+      "version": "8.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/emoji-regex-8.0.0-483acb265f.txt"
+      ]
+    },
+    {
+      "name": "fflate",
+      "version": "0.8.3",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/fflate-0.8.3-0a1df3a083.txt"
+      ]
+    },
+    {
+      "name": "find-up",
+      "version": "4.1.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "get-caller-file",
+      "version": "2.0.5",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/get-caller-file-2.0.5-902dbb4154.txt"
+      ]
+    },
+    {
+      "name": "is-fullwidth-code-point",
+      "version": "3.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "locate-path",
+      "version": "5.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "mediabunny",
+      "version": "1.66.5",
+      "license": "MPL-2.0",
+      "licenseFiles": [
+        "licenses/mediabunny-1.66.5-3f3d9e0024.txt"
+      ]
+    },
+    {
+      "name": "meshoptimizer",
+      "version": "0.18.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/meshoptimizer-0.18.1-063805e3b8.txt"
+      ]
+    },
+    {
+      "name": "p-limit",
+      "version": "2.3.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "p-locate",
+      "version": "4.1.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "p-try",
+      "version": "2.2.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "path-exists",
+      "version": "4.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "pngjs",
+      "version": "5.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/pngjs-5.0.0-176b07a18c.txt"
+      ]
+    },
+    {
+      "name": "pretty-bytes",
+      "version": "5.6.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/tagged-tag-1.0.0-5c932d8825.txt"
+      ]
+    },
+    {
+      "name": "qrcode",
+      "version": "1.5.4",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/qrcode-1.5.4-8df47c6ad9.txt"
+      ]
+    },
+    {
+      "name": "random-uint-below",
+      "version": "3.3.0",
+      "license": "Unlicense",
+      "licenseFiles": [
+        "licenses/random-uint-below-3.3.0-7e12e5df4b.txt"
+      ]
+    },
+    {
+      "name": "react",
+      "version": "19.3.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/react-19.3.1-da6d3703ed.txt"
+      ]
+    },
+    {
+      "name": "react-dom",
+      "version": "19.3.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/react-19.3.1-da6d3703ed.txt"
+      ]
+    },
+    {
+      "name": "require-directory",
+      "version": "2.1.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/require-directory-2.1.1-a92e52eb1f.txt"
+      ]
+    },
+    {
+      "name": "require-main-filename",
+      "version": "2.0.0",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/require-main-filename-2.0.0-365496ca1f.txt"
+      ]
+    },
+    {
+      "name": "rolldown",
+      "version": "1.3.4",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/rolldown-1.3.4-23ecfff35a.txt",
+        "licenses/rolldown-1.3.4-06ca95d152.txt"
+      ]
+    },
+    {
+      "name": "scheduler",
+      "version": "0.28.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/react-19.3.1-da6d3703ed.txt"
+      ]
+    },
+    {
+      "name": "set-blocking",
+      "version": "2.0.0",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/require-main-filename-2.0.0-365496ca1f.txt"
+      ]
+    },
+    {
+      "name": "string-width",
+      "version": "4.2.3",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "strip-ansi",
+      "version": "6.0.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "tagged-tag",
+      "version": "1.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/tagged-tag-1.0.0-5c932d8825.txt"
+      ]
+    },
+    {
+      "name": "three",
+      "version": "0.170.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/three-0.170.0-4c40a1ef62.txt"
+      ]
+    },
+    {
+      "name": "type-fest",
+      "version": "5.10.0",
+      "license": "(MIT OR CC0-1.0)",
+      "licenseFiles": [
+        "licenses/type-fest-5.10.0-a2010f3434.txt",
+        "licenses/tagged-tag-1.0.0-5c932d8825.txt"
+      ]
+    },
+    {
+      "name": "vite-plugin-pwa",
+      "version": "2.0.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/vite-plugin-pwa-2.0.0-05c365176d.txt"
+      ]
+    },
+    {
+      "name": "which-module",
+      "version": "2.0.1",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/which-module-2.0.1-852bf81203.txt"
+      ]
+    },
+    {
+      "name": "workbox-background-sync",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-broadcast-update",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-build",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-cacheable-response",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-core",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-expiration",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-google-analytics",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-navigation-preload",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-precaching",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-range-requests",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-recipes",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-routing",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-strategies",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-streams",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-sw",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "workbox-window",
+      "version": "7.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/workbox-background-sync-7.4.1-aee9670e09.txt"
+      ]
+    },
+    {
+      "name": "wrap-ansi",
+      "version": "6.2.0",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/ansi-regex-5.0.1-48da2f39e1.txt"
+      ]
+    },
+    {
+      "name": "y18n",
+      "version": "4.0.3",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/y18n-4.0.3-2034cce3b6.txt"
+      ]
+    },
+    {
+      "name": "yargs",
+      "version": "15.4.1",
+      "license": "MIT",
+      "licenseFiles": [
+        "licenses/yargs-15.4.1-2f1a503bfa.txt"
+      ]
+    },
+    {
+      "name": "yargs-parser",
+      "version": "18.1.3",
+      "license": "ISC",
+      "licenseFiles": [
+        "licenses/require-main-filename-2.0.0-365496ca1f.txt"
+      ]
+    }
+  ]
+}

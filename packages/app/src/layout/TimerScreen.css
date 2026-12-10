@@ -1,0 +1,443 @@
+/* The timer screen as a tree of splits; every split shares its space between its tiles. */
+
+.workspace-tree {
+  position: relative;
+  display: flex;
+  padding: 0 var(--gap) var(--gap);
+  min-height: 0;
+  min-width: 0;
+}
+
+.workspace-tree > .tile,
+.workspace-tree > .split,
+.split > .tile > .split {
+  flex: 1 1 0px;
+}
+
+.split {
+  display: flex;
+  gap: var(--gap);
+  min-width: 0;
+  min-height: 0;
+}
+
+.split-row {
+  flex-direction: row;
+}
+
+.split-col {
+  flex-direction: column;
+}
+
+.tile {
+  position: relative;
+  display: flex;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel {
+  position: relative;
+  flex: 1 1 0px;
+  min-width: 0;
+  min-height: 0;
+}
+
+.panel-timer,
+.panel-scramble {
+  display: grid;
+  grid-template-rows: minmax(0, 1fr);
+}
+
+.panel-pad {
+  padding: 18px;
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.panel-times .times {
+  border-top: none;
+  padding-top: 0;
+}
+
+/* While timing only the time stays; the rest fades (the stacked page fades its own wrappers). */
+.panel:not(.panel-timer) {
+  transition: opacity 180ms var(--ease);
+}
+
+.focused .panel:not(.panel-timer) {
+  opacity: 0;
+  pointer-events: none;
+}
+
+/* ---- content that follows its panel's size -------------------------------- */
+
+.workspace-tree .surface {
+  container-type: size;
+}
+
+.workspace-tree .timer-digits:not(.small) {
+  font-size: calc(clamp(32px, min(17cqw, 52cqh), 260px) * var(--timer-scale) * var(--timer-panel-scale, 1));
+}
+
+.workspace-tree .timer-digits.small {
+  font-size: calc(clamp(24px, min(8cqw, 22cqh), 110px) * var(--timer-scale) * var(--timer-panel-scale, 1));
+}
+
+.workspace-tree .scramble-bar {
+  grid-template-rows: minmax(0, 1fr);
+  min-height: 0;
+  padding-top: 0;
+  overflow: auto;
+}
+
+.workspace-tree .scramble-text {
+  min-height: 0;
+  max-height: 100%;
+  overflow-y: auto;
+}
+
+/* ---- editing ---------------------------------------------------------------- */
+
+.editing .panel {
+  --edit-bar: 28px;
+  opacity: 0.9;
+}
+
+/* Room for the title bar, so it covers nothing of the panel's content. */
+.editing .panel-timer,
+.editing .panel-scramble {
+  padding-top: var(--edit-bar);
+}
+
+.editing .panel-pad {
+  padding-top: calc(18px + var(--edit-bar));
+}
+
+.editing .panel.chart-card {
+  padding-top: calc(14px + var(--edit-bar));
+}
+
+.editing .panel.preview-card {
+  padding-top: calc(8px + var(--edit-bar));
+}
+
+.editing .panel.camera-card {
+  padding-top: var(--edit-bar);
+}
+
+.panel.dragging {
+  opacity: 0.4;
+}
+
+/* The chrome over a panel. It does not take clicks itself, only its title bar does. */
+.panel-edit {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border: 1.5px dashed color-mix(in srgb, var(--accent) 60%, transparent);
+  border-radius: var(--radius);
+}
+
+.panel-handle {
+  position: absolute;
+  inset: 0 0 auto;
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 10px;
+  overflow: hidden;
+  border-radius: calc(var(--radius) - 2px) calc(var(--radius) - 2px) 0 0;
+  background: color-mix(in srgb, var(--accent) 22%, var(--panel-strong));
+  color: var(--text);
+  font: 600 12px var(--font-ui);
+  white-space: nowrap;
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+  -webkit-user-select: none;
+  pointer-events: auto;
+}
+
+.panel-handle {
+  padding-right: 58px;
+}
+
+.panel-close.panel-config {
+  right: 30px;
+}
+
+.panel-close.panel-config:hover,
+.panel-close.panel-config:focus-visible {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+.panel-close {
+  position: absolute;
+  top: 3px;
+  right: 6px;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  color: var(--muted);
+  cursor: pointer;
+  pointer-events: auto;
+}
+
+.panel-close:hover,
+.panel-close:focus-visible {
+  background: var(--danger);
+  color: #fff;
+  outline: none;
+}
+
+.panel-handle span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.is-dragging .panel-handle {
+  cursor: grabbing;
+}
+
+.panel-handle:focus-visible,
+.divider:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Splitters: a thin line in the gap with a wider hit area. */
+.divider {
+  position: absolute;
+  z-index: 3;
+  touch-action: none;
+}
+
+.divider-row {
+  top: 0;
+  bottom: 0;
+  right: calc(var(--gap) / -2 - 7px);
+  width: 14px;
+  cursor: col-resize;
+}
+
+.divider-col {
+  left: 0;
+  right: 0;
+  bottom: calc(var(--gap) / -2 - 7px);
+  height: 14px;
+  cursor: row-resize;
+}
+
+.divider::after {
+  content: '';
+  position: absolute;
+  border-radius: 2px;
+  background: transparent;
+  transition: background 120ms;
+}
+
+.divider-row::after {
+  inset: 0 6px;
+}
+
+.divider-col::after {
+  inset: 6px 0;
+}
+
+.divider:hover::after {
+  background: color-mix(in srgb, var(--accent) 55%, transparent);
+}
+
+.divider.active::after,
+.divider:focus-visible::after {
+  background: var(--accent);
+}
+
+/* Docking strips along the workspace's outer edges, while dragging. */
+.edge-strip {
+  position: absolute;
+  z-index: 4;
+  pointer-events: none;
+  border-radius: 4px;
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  transition: background 100ms;
+}
+
+.edge-strip.active {
+  background: color-mix(in srgb, var(--accent) 60%, transparent);
+}
+
+.edge-left,
+.edge-right {
+  top: 0;
+  bottom: var(--gap);
+  width: 10px;
+}
+
+.edge-left {
+  left: 3px;
+}
+
+.edge-right {
+  right: 3px;
+}
+
+.edge-top,
+.edge-bottom {
+  left: var(--gap);
+  right: var(--gap);
+  height: 10px;
+}
+
+.edge-top {
+  top: 0;
+}
+
+.edge-bottom {
+  bottom: 3px;
+}
+
+/* What a drop would do, drawn over everything. */
+.drop-zones,
+.drop-preview,
+.drag-chip {
+  position: fixed;
+  z-index: 60;
+  pointer-events: none;
+}
+
+.drop-preview {
+  border: 2px solid var(--accent);
+  border-radius: var(--radius);
+  background: color-mix(in srgb, var(--accent) 28%, transparent);
+}
+
+.drop-zones {
+  border-radius: var(--radius);
+}
+
+.zone {
+  position: absolute;
+  border: 1px dashed color-mix(in srgb, var(--accent) 50%, transparent);
+}
+
+.zone-left,
+.zone-right {
+  top: 0;
+  bottom: 0;
+  width: 25%;
+}
+
+.zone-top,
+.zone-bottom {
+  left: 0;
+  right: 0;
+  height: 25%;
+}
+
+.zone-left {
+  left: 0;
+}
+
+.zone-right {
+  right: 0;
+}
+
+.zone-top {
+  top: 0;
+}
+
+.zone-bottom {
+  bottom: 0;
+}
+
+.zone-center {
+  inset: 25%;
+}
+
+.zone.active {
+  border-style: solid;
+  border-color: var(--accent);
+}
+
+.drag-chip {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 5px 12px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--on-accent);
+  font: 600 12px var(--font-ui);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.35);
+}
+
+/* A reserved bar under the workspace (its own grid row), so it never covers a panel. */
+.layout-bar {
+  position: relative;
+  z-index: 45;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+  margin: 0 var(--gap) var(--gap);
+  padding: 10px 12px 10px 18px;
+}
+
+.layout-hint {
+  flex: 1 1 280px;
+  margin: 0 8px 0 0;
+  color: var(--muted);
+  font-size: 13px;
+}
+
+.icon-button[aria-pressed='true'] {
+  color: var(--link, var(--accent));
+}
+
+/* A panel that was just added back. */
+.panel.flash {
+  animation: panel-flash 1.4s var(--ease);
+}
+
+@keyframes panel-flash {
+  0%,
+  60% {
+    box-shadow: 0 0 0 3px var(--accent);
+  }
+  100% {
+    box-shadow: 0 0 0 3px transparent;
+  }
+}
+
+.add-panel {
+  position: relative;
+}
+
+.add-menu {
+  position: absolute;
+  right: 0;
+  bottom: calc(100% + 10px);
+  display: grid;
+  min-width: 180px;
+  padding: 6px;
+  gap: 2px;
+}
+
+.add-menu button {
+  justify-content: flex-start;
+  text-align: left;
+}
+
+/* A spacer only takes up room (KDE Plasma's panel spacer); edit mode outlines it. */
+.panel-spacer {
+  background: none;
+  border: none;
+  box-shadow: none;
+}

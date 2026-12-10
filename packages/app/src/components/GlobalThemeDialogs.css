@@ -1,0 +1,75 @@
+.gt-dialog {
+  max-width: 460px;
+}
+
+.gt-lead {
+  margin: 0 0 10px;
+}
+
+.gt-groups {
+  display: grid;
+  gap: 10px;
+}
+
+.gt-check {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  cursor: pointer;
+}
+
+.gt-check input {
+  margin-top: 3px;
+  accent-color: var(--accent);
+}
+
+.gt-check > span {
+  display: grid;
+  gap: 2px;
+}
+
+.gt-check small {
+  color: var(--muted);
+  font-size: 12px;
+}
+
+.gt-more {
+  margin-top: 14px;
+}
+
+.gt-more summary {
+  cursor: pointer;
+  color: var(--link, var(--accent));
+}
+
+.gt-more fieldset {
+  border: 0;
+  margin: 10px 0 0;
+  padding: 0 0 0 4px;
+  display: grid;
+  gap: 6px;
+}
+
+.gt-more legend {
+  font-weight: 600;
+  font-size: 13px;
+  margin-bottom: 4px;
+}
+
+.gt-note {
+  font-size: 12px;
+  margin: 14px 0 0;
+}
+
+.gt-name {
+  display: grid;
+  gap: 4px;
+  margin-bottom: 14px;
+}
+
+.gt-footer {
+  display: flex;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 18px;
+}

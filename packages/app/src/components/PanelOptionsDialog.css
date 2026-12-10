@@ -1,0 +1,141 @@
+.panel-options {
+  width: min(460px, calc(100vw - 32px));
+}
+
+.panel-options .modal-body {
+  display: flex;
+  flex-direction: column;
+  box-sizing: border-box;
+  max-height: calc(100vh - 66px);
+}
+
+.po-fields {
+  display: grid;
+  align-content: start;
+  gap: 14px;
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 2px 4px 2px 2px;
+  margin: 0 -4px 0 -2px;
+}
+
+.po-multi input[type='checkbox'] {
+  accent-color: var(--accent);
+}
+
+.po-field {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.po-multi {
+  flex: 1 1 100%;
+  min-width: 0;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+
+.po-label {
+  font-size: 14px;
+}
+
+.po-multi legend {
+  padding: 0;
+  margin-bottom: 6px;
+}
+
+.po-multi ul {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(150px, 1fr));
+  gap: 2px 12px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.po-multi li {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+}
+
+.po-multi li label {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  padding: 4px 0;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.po-off label {
+  color: var(--muted);
+}
+
+.po-multi .po-move {
+  display: grid;
+  place-items: center;
+  flex: none;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: 8px;
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+  color: var(--text);
+}
+
+.po-multi .po-move:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+}
+
+.po-multi .po-move:disabled {
+  opacity: 0.55;
+  color: var(--text);
+  border-color: color-mix(in srgb, var(--text) 40%, transparent);
+  background: transparent;
+  cursor: default;
+}
+
+.po-up {
+  display: inline-flex;
+  transform: rotate(180deg);
+}
+
+.po-footer {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  flex: none;
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid var(--border);
+}
+
+/* Plain text action; its text lines up with the content edge. */
+.po-footer .po-reset {
+  padding: 7px 8px;
+  margin-left: -8px;
+  border: none;
+  background: transparent;
+  color: color-mix(in srgb, var(--text) 85%, transparent);
+}
+
+.po-footer .po-reset:hover {
+  color: var(--text);
+  text-decoration: underline;
+}
+
+/* Long choice lists (fonts, sizes) wrap instead of running off the side. */
+.po-choice .segmented {
+  flex-wrap: wrap;
+  height: auto;
+  max-width: 100%;
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@cube/vision",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Frame to FrameObservation: cube localisation and sticker colours",
+  "exports": { ".": "./src/index.ts" }
+}

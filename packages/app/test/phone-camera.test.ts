@@ -1,0 +1,56 @@
+import { createServer } from 'node:http';
+import { once } from 'node:events';
+import type { AddressInfo } from 'node:net';
+import { afterEach, expect, it } from 'vitest';
+import { WebSocket } from 'ws';
+
+const cleanup: Array<() => void> = [];
+afterEach(() => { for (const close of cleanup.splice(0).reverse()) close(); });
+
+it('pairs exactly one phone, relays its offer and the laptop answer, and ends both sides', async () => {
+  const { attachPhoneCamera } = await import('../server/phone-camera.js');
+  const server = createServer();
+  cleanup.push(() => server.close());
+  attachPhoneCamera(server, 'https://phone.example.test');
+  server.listen(0, '127.0.0.1');
+  await once(server, 'listening');
+  const origin = `http://127.0.0.1:${(server.address() as AddressInfo).port}`;
+  const connect = async (browserOrigin: string) => {
+    const ws = new WebSocket(`${origin.replace('http:', 'ws:')}/__phone-camera`, { origin: browserOrigin });
+    cleanup.push(() => ws.terminate());
+    await once(ws, 'open');
+    return ws;
+  };
+  const send = (ws: WebSocket, data: object) => ws.send(JSON.stringify(data));
+  const read = async (ws: WebSocket) => JSON.parse(String((await once(ws, 'message'))[0]));
+  const laptop = await connect(origin);
+  send(laptop, { type: 'create' });
+  const { type, code } = await read(laptop);
+  expect(type).toBe('created');
+  expect(code).toMatch(/^[a-f0-9]{32}$/);
+  const remoteCreator = await connect('https://phone.example.test');
+  const rejected = once(remoteCreator, 'close');
+  send(remoteCreator, { type: 'create' });
+  expect((await rejected)[0]).toBe(1008);
+  const phone = await connect('https://phone.example.test');
+  const laptopJoined = read(laptop);
+  send(phone, { type: 'join', code });
+  expect(await read(phone)).toEqual({ type: 'joined' });
+  expect(await laptopJoined).toEqual({ type: 'joined' });
+  const extra = await connect(origin);
+  send(extra, { type: 'join', code });
+  expect(await read(extra)).toEqual({ type: 'unavailable' });
+  const offer = { type: 'offer', sdp: 'v=0\r\nphone' };
+  send(phone, offer);
+  expect(await read(laptop)).toEqual(offer);
+  const answer = { type: 'answer', sdp: 'v=0\r\nlaptop' };
+  send(laptop, answer);
+  expect(await read(phone)).toEqual(answer);
+  const phoneClosed = once(phone, 'close');
+  laptop.close();
+  await phoneClosed;
+  const reused = await connect(origin);
+  send(reused, { type: 'join', code });
+  expect(await read(reused)).toEqual({ type: 'unavailable' });
+  await expect(connect('https://other.example.test')).rejects.toThrow('403');
+});

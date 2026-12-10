@@ -1,0 +1,333 @@
+/* ---- top bar: a modern navigation bar ------------------------------------- */
+
+/*
+ * Three columns: the logo and pages on the left, what you are timing in the
+ * middle (centred on the page, the timer page only), search and settings on
+ * the right. One control height and one shape per surface: soft rounds, glass
+ * is pills, terminal is square.
+ */
+.topbar {
+  --tb-h: 36px;
+  --tb-r: 10px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr);
+  align-items: center;
+  gap: var(--gap);
+  padding: 10px var(--gap);
+  min-width: 0;
+  max-width: 100%;
+  border-bottom: 1px solid color-mix(in srgb, var(--border) 70%, transparent);
+  background: color-mix(in srgb, var(--panel) 55%, transparent);
+  backdrop-filter: blur(14px) saturate(1.2);
+  -webkit-backdrop-filter: blur(14px) saturate(1.2);
+  margin-bottom: 12px;
+}
+
+html[data-style='glass'] .topbar {
+  --tb-r: 999px;
+}
+
+html[data-style='terminal'] .topbar {
+  --tb-r: 0px;
+}
+
+/* ---- left: logo and pages ------------------------------------------------ */
+
+.topbar-nav {
+  display: flex;
+  align-items: center;
+  gap: 18px;
+  min-width: 0;
+}
+
+.brand {
+  display: flex;
+  align-items: center;
+  flex-shrink: 0;
+  gap: 8px;
+  color: inherit;
+  text-decoration: none;
+  font-weight: 750;
+  font-size: 18px;
+  letter-spacing: -0.02em;
+  border-radius: var(--radius-sm, 8px);
+}
+
+.brand-mark {
+  display: block;
+  width: 26px;
+  height: 32px;
+  object-fit: contain;
+}
+
+/* A theme can box the wordmark, like csTimer's yellow-on-black logo. */
+.brand-name {
+  color: var(--logo, inherit);
+  background: var(--logo-back, transparent);
+  padding: 0 calc(var(--logo-pad, 0) * 1px);
+  border-radius: 3px;
+}
+
+html[data-style='classic'] .brand-name {
+  --logo-pad: 6;
+}
+
+.nav-links {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  min-width: 0;
+}
+
+.nav-link {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: var(--tb-h);
+  padding: 0 12px;
+  border-radius: var(--tb-r);
+  color: var(--muted);
+  text-decoration: none;
+  font-weight: 550;
+  font-size: 14px;
+  white-space: nowrap;
+  transition: color 120ms, background 120ms;
+}
+
+.nav-link svg {
+  flex: none;
+}
+
+.nav-link:hover {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.nav-link[aria-current='page'] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 16%, transparent);
+}
+
+/* The current page: an accent line under the link. */
+.nav-link[aria-current='page']::after {
+  content: '';
+  position: absolute;
+  left: 12px;
+  right: 12px;
+  bottom: -11px;
+  height: 2px;
+  border-radius: 2px;
+  background: var(--accent);
+}
+
+.nav-link:focus-visible,
+.brand:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- middle: what you are timing ----------------------------------------- */
+
+.topbar-controls {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  min-width: 0;
+}
+
+.topbar-controls[hidden] {
+  display: none;
+}
+
+/* Session picker and its "+" read as one control. */
+.session-group {
+  display: flex;
+  align-items: center;
+  min-width: 0;
+  flex: 0 1 auto;
+}
+
+.topbar .session-group .select-trigger {
+  min-width: 120px;
+  max-width: 260px;
+}
+
+.topbar .session-add {
+  border-color: var(--border);
+}
+
+.topbar .select-trigger,
+.topbar .icon-button {
+  box-sizing: border-box;
+  height: var(--tb-h);
+  border-radius: var(--tb-r);
+}
+
+.topbar .select-trigger {
+  padding-block: 0;
+}
+
+.topbar .icon-button {
+  width: var(--tb-h);
+  padding: 0;
+  justify-content: center;
+}
+
+/* Attached "+": square the inner corners so the pair is one shape. */
+.topbar .session-group .select-trigger {
+  border-top-right-radius: 0;
+  border-bottom-right-radius: 0;
+}
+
+.topbar .session-group .session-add {
+  margin-left: -1px;
+  border-top-left-radius: 0;
+  border-bottom-left-radius: 0;
+  color: var(--text);
+}
+
+/* ---- right: search and settings -------------------------------------------- */
+
+.topbar-actions {
+  grid-column: 3;
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 4px;
+  min-width: 0;
+}
+
+.topbar-search {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: var(--tb-h);
+  padding: 0 8px 0 12px;
+  margin-right: 6px;
+  min-width: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--tb-r);
+  background: var(--control, color-mix(in srgb, var(--text) 5%, transparent));
+  color: var(--muted);
+  font: inherit;
+  font-size: 14px;
+  cursor: pointer;
+}
+
+.topbar-search:hover {
+  color: var(--text);
+}
+
+.topbar-search kbd {
+  font: 600 11px / 1 var(--font-ui);
+  padding: 4px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--border);
+  color: var(--muted);
+}
+
+.topbar .action-button {
+  border-color: transparent;
+  background: transparent;
+  color: var(--muted);
+}
+
+.topbar .action-button:hover,
+.topbar .action-button[aria-pressed='true'] {
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 7%, transparent);
+}
+
+.topbar .action-button[aria-pressed='true'] {
+  background: color-mix(in srgb, var(--accent) 20%, transparent);
+}
+
+/* ---- narrower screens ------------------------------------------------------ */
+
+/* Pages as icons, the search as an icon. */
+@media (max-width: 1180px) {
+  .nav-label,
+  .search-label,
+  .topbar-search kbd {
+    display: none;
+  }
+  .topbar-search {
+    width: var(--tb-h);
+    padding: 0;
+    justify-content: center;
+    margin-right: 0;
+  }
+  .nav-link {
+    padding: 0 10px;
+  }
+}
+
+/* Phones: row one is the bar, row two the pickers. */
+@media (max-width: 800px) {
+  .topbar {
+    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-areas:
+      'nav actions'
+      'controls controls';
+    row-gap: 8px;
+    column-gap: 8px;
+    padding: 8px 12px;
+    margin-bottom: 8px;
+  }
+  .topbar-nav {
+    grid-area: nav;
+    gap: 8px;
+  }
+  .topbar-actions {
+    grid-area: actions;
+    grid-column: auto;
+  }
+  .topbar-controls {
+    grid-area: controls;
+    gap: 6px;
+  }
+  .brand-name {
+    display: none;
+  }
+  .nav-link[aria-current='page']::after {
+    bottom: -9px;
+  }
+
+  .topbar .select-trigger {
+    min-width: 0;
+    max-width: none;
+    gap: 4px;
+    padding-inline: 8px;
+    font-size: 13px;
+  }
+
+  /* Four pickers share a phone's width: the chevrons go, so the names fit. */
+  .topbar .select-trigger > svg {
+    display: none;
+  }
+
+  .topbar .select-trigger.select-event,
+  .topbar .select-trigger.select-cube,
+  .topbar .select-trigger.select-scramble-type {
+    flex: 0 1 auto;
+    min-width: 44px;
+    max-width: 30%;
+  }
+
+  .session-group {
+    flex: 1 1 0;
+    min-width: 88px;
+  }
+
+  .topbar .session-group .select-trigger {
+    flex: 1 1 0;
+    min-width: 0;
+    max-width: none;
+  }
+
+  .topbar .session-group .session-add {
+    flex-shrink: 0;
+  }
+}

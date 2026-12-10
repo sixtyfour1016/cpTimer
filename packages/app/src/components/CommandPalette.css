@@ -1,0 +1,115 @@
+/* Command palette (Ctrl/Cmd+K) */
+.palette {
+  width: min(560px, calc(100vw - 32px));
+  margin-top: 12vh;
+}
+
+.palette .modal-body {
+  padding: 10px;
+}
+
+.palette .modal-header {
+  display: none;
+}
+
+.palette-input {
+  width: 100%;
+  padding: 12px 14px !important;
+  font-size: 16px;
+  border: none !important;
+  background: transparent !important;
+  outline: none;
+  border-bottom: 1px solid var(--border) !important;
+  border-radius: 0 !important;
+}
+
+.palette-list {
+  list-style: none;
+  margin: 8px 0 0;
+  padding: 0;
+  max-height: 50vh;
+  overflow-y: auto;
+}
+
+.palette-list li {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 10px 12px;
+  border-radius: 10px;
+  cursor: pointer;
+}
+
+/* A hairline between rows, inset so it never touches the highlight. */
+.palette-list li + li::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 12px;
+  right: 12px;
+  height: 1px;
+  background: color-mix(in srgb, var(--text) 9%, transparent);
+}
+
+.palette-list li[aria-selected='true']::before,
+.palette-list li[aria-selected='true'] + li::before {
+  display: none;
+}
+
+.palette-list li[aria-selected='true'] {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent);
+}
+
+.palette-section {
+  flex: 0 0 84px;
+  font-size: 11.5px;
+  font-weight: 650;
+  text-transform: uppercase;
+  letter-spacing: 0.07em;
+  color: color-mix(in srgb, var(--text) 72%, var(--panel-strong));
+}
+
+.palette-title {
+  flex: 1;
+  min-width: 0;
+}
+
+.palette-list li[aria-selected='true'] .palette-title {
+  font-weight: 600;
+}
+
+.palette-list kbd {
+  flex-shrink: 0;
+  padding: 3px 7px;
+  font-size: 12px;
+  font-weight: 550;
+  line-height: 1.2;
+  color: color-mix(in srgb, var(--text) 85%, var(--panel-strong));
+  border: 1px solid color-mix(in srgb, var(--text) 32%, transparent);
+  border-bottom-width: 2px;
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+}
+
+.palette-empty {
+  justify-content: center;
+}
+
+html[data-style='terminal'] .palette-list li[aria-selected='true'] {
+  background: var(--accent);
+  color: var(--on-accent);
+}
+
+html[data-style='terminal'] .palette-list li[aria-selected='true'] .palette-section,
+html[data-style='terminal'] .palette-list li[aria-selected='true'] kbd {
+  color: var(--on-accent);
+  border-color: var(--on-accent);
+  background: transparent;
+}
+
+@media (max-width: 480px) {
+  .palette-section {
+    flex-basis: 64px;
+  }
+}

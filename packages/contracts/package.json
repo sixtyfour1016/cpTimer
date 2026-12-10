@@ -1,0 +1,8 @@
+{
+  "name": "@cube/contracts",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Shared types: cube state, observations, solve records, module signatures",
+  "exports": { ".": "./src/index.ts" }
+}

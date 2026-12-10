@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 2,
+  "id": "solarized-dark",
+  "name": "Firefly",
+  "author": "cpTimer staging palette",
+  "description": "A low-glare woodland palette with bright green accents.",
+  "theme": {
+    "dark": true,
+    "style": "soft",
+    "colors": {
+      "bg": "#151a11",
+      "bg2": "#151a11",
+      "panel": "#222b1b",
+      "panelStrong": "#222b1b",
+      "border": "#3d4a33",
+      "text": "#eef4e8",
+      "muted": "#aab99c",
+      "accent": "#a6cc70",
+      "onAccent": "#0b0d12",
+      "ready": "#84d395",
+      "holding": "#ff8a80",
+      "inspect": "#ffd166",
+      "danger": "#ff8a80",
+      "control": "#2b3822",
+      "pb": "#ffbf6c",
+      "shadowColor": "#050705",
+      "link": "#bddb94",
+      "logo": "#a6cc70",
+      "logoBack": "#222b1b"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}

@@ -1,0 +1,8 @@
+{
+  "name": "@cube/coach",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Solve analysis and coaching: step splits, TPS, pauses and insights from a solve's moves",
+  "exports": { ".": "./src/index.ts" }
+}

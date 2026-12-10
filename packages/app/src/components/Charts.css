@@ -1,0 +1,17 @@
+/* ao100 series; ao5/ao12 live in styles.css. A solid, heavier line in a neutral-bright tone so it differs
+   from ao5 (accent), ao12 (inspect) and DNF (danger) in every theme. */
+.chart .line.ao100 {
+  stroke: var(--ao100, color-mix(in srgb, var(--text) 88%, var(--accent)));
+  stroke-width: 3;
+}
+
+.ao100-legend::before {
+  background: var(--ao100, color-mix(in srgb, var(--text) 88%, var(--accent)));
+  height: 4px;
+}
+
+/* The ao12 line is dashed (5px 4px), so its legend swatch is too. */
+.legend.ao12-legend::before {
+  background: repeating-linear-gradient(90deg, var(--inspect) 0 5px, transparent 5px 9px);
+  border-radius: 0;
+}

@@ -1,0 +1,34 @@
+{
+  "name": "cube-timer",
+  "private": true,
+  "type": "module",
+  "workspaces": [
+    "packages/app",
+    "packages/coach",
+    "packages/contracts",
+    "packages/decoder",
+    "packages/engine",
+    "packages/insights",
+    "packages/timer",
+    "packages/trainer",
+    "packages/vision"
+  ],
+  "scripts": {
+    "typecheck": "tsc --noEmit -p . && tsc --noEmit -p packages/app",
+    "test": "vitest run",
+    "check": "npm run typecheck && npm test",
+    "prepare:licenses": "node scripts/prepare-third-party-notices.mjs",
+    "build": "npm run prepare:4x4 && npm run prepare:licenses && npm run build -w @cube/app",
+    "smoke": "node scripts/smoke.mjs",
+    "dev": "npm run dev -w @cube/app",
+    "start": "npm run dev -w @cube/app -- --port 5174",
+    "prepare:4x4": "node scripts/replace-cubing-4x4-helper.mjs",
+    "postinstall": "npm run prepare:4x4"
+  },
+  "devDependencies": {
+    "@types/node": "^26.6.4",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2",
+    "vitest": "^5.0.3"
+  }
+}

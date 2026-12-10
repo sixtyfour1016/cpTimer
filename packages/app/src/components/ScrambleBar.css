@@ -1,0 +1,184 @@
+.scramble-edit-error {
+  margin: 0;
+  font-size: 0.875rem;
+  color: var(--danger);
+}
+
+/* Layout: the text centred on the panel, the buttons together on the right ([prev][next][edit]). An
+   empty column as wide as the buttons (measured) balances them, so the text centres under the pickers.
+   The text shrinks to fit its panel (see ScrambleBar) and only scrolls, slim and themed, as a last resort. */
+.scramble-bar:not(.scramble-edit) {
+  grid-template-columns: var(--scramble-side, 0px) minmax(0, 1fr) max-content;
+  align-items: center;
+}
+
+.scramble-bar:not(.scramble-edit) > .scramble-text {
+  grid-column: 2;
+}
+
+.scramble-bar:not(.scramble-edit) > .scramble-actions {
+  grid-column: 3;
+  justify-self: end;
+}
+
+.scramble-actions {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 4px;
+}
+
+.scramble-actions .copied {
+  position: absolute;
+  right: calc(100% + 8px);
+  top: 50%;
+  transform: translateY(-50%);
+  padding: 3px 10px;
+  border-radius: 999px;
+  white-space: nowrap;
+  font: 600 12px var(--font-ui);
+  color: var(--on-accent);
+  background: var(--accent);
+  pointer-events: none;
+  opacity: 0;
+  transition: opacity 160ms var(--ease);
+}
+
+.scramble-actions .copied:not(:empty) {
+  opacity: 1;
+}
+
+.scramble-actions .icon-button {
+  box-sizing: border-box;
+  justify-content: center;
+  width: 36px;
+  height: 36px;
+  min-width: 28px;
+  min-height: 28px;
+  padding: 0;
+}
+
+html[data-style] .scramble-bar button.scramble-text {
+  box-sizing: border-box;
+  align-self: stretch;
+  justify-content: center;
+  align-items: center;
+  min-height: 0;
+  padding: 8px 14px;
+  border-radius: 18px;
+  line-height: 1.4;
+  text-wrap: balance;
+  overflow-x: hidden;
+  overflow-y: auto;
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in srgb, var(--muted) 55%, transparent) transparent;
+}
+
+html[data-style='terminal'] .scramble-bar button.scramble-text {
+  border-radius: var(--radius-sm, 2px);
+}
+
+.scramble-text::-webkit-scrollbar {
+  width: 6px;
+}
+
+.scramble-text::-webkit-scrollbar-thumb {
+  border-radius: 3px;
+  background: color-mix(in srgb, var(--muted) 55%, transparent);
+}
+
+/* The editor grows with its content; it never scrolls or lets the user drag it taller. */
+.scramble-edit textarea {
+  box-sizing: border-box;
+  display: block;
+  min-height: calc(2 * 1.5em + 16px);
+  line-height: 1.5;
+  overflow: hidden;
+  resize: none;
+  scrollbar-width: none;
+}
+
+.scramble-edit textarea::-webkit-scrollbar {
+  display: none;
+}
+
+.scramble-edit textarea::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+/* Phones: the scramble gets the full width; the buttons become a slim row beneath it, on the right. */
+@media (max-width: 640px) {
+  .scramble-bar:not(.scramble-edit) {
+    grid-template-columns: minmax(0, 1fr);
+    row-gap: 2px;
+  }
+
+  .scramble-bar:not(.scramble-edit) > .scramble-text,
+  .scramble-bar:not(.scramble-edit) > .scramble-actions {
+    grid-column: 1;
+  }
+
+  .scramble-actions .icon-button {
+    width: 32px;
+    height: 32px;
+  }
+
+  html[data-style] .scramble-bar button.scramble-text {
+    padding: 6px 8px;
+    font-size: calc(14px * var(--scramble-scale) * var(--scramble-fit, 1));
+  }
+
+  html[data-style] .scramble-bar button.scramble-text.long {
+    font-size: calc(12px * var(--scramble-scale) * var(--scramble-fit, 1));
+  }
+}
+
+/* Scramble type picker: same height as the icon buttons; the badge reminds you a practice type is on. */
+.scramble-type {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+}
+
+.scramble-bar .select-trigger.scramble-type-select {
+  box-sizing: border-box;
+  height: 36px;
+  min-width: 0;
+  max-width: 150px;
+  padding: 0 10px;
+  font-size: 0.8125rem;
+}
+
+.scramble-type-badge {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  height: 36px;
+  padding: 0 10px;
+  font-size: 0.75rem;
+  white-space: nowrap;
+  color: var(--link, var(--accent));
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border: 1px solid color-mix(in srgb, var(--accent) 40%, transparent);
+  border-radius: var(--radius-sm);
+}
+
+.scramble-type-badge svg {
+  opacity: 0.7;
+}
+
+@media (max-width: 640px) {
+  .scramble-bar .select-trigger.scramble-type-select,
+  .scramble-type-badge {
+    height: 32px;
+  }
+
+  .scramble-type-badge {
+    padding: 0 8px;
+    max-width: 150px;
+    overflow: hidden;
+  }
+}

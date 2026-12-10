@@ -1,0 +1,8 @@
+{
+  "name": "@cube/engine",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cube state, move notation, simulation and method step detection",
+  "exports": { ".": "./src/index.ts" }
+}

@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 2,
+  "id": "cstimer-yellow",
+  "name": "Citrus Paper",
+  "author": "cpTimer staging palette",
+  "description": "A warm pale palette with deep olive controls and clear text.",
+  "theme": {
+    "dark": false,
+    "style": "soft",
+    "colors": {
+      "bg": "#f7f4df",
+      "bg2": "#f7f4df",
+      "panel": "#fffef6",
+      "panelStrong": "#fffef6",
+      "border": "#d8d0a8",
+      "text": "#2c281a",
+      "muted": "#625a3f",
+      "accent": "#665400",
+      "onAccent": "#ffffff",
+      "ready": "#176b3a",
+      "holding": "#b42318",
+      "inspect": "#8a4c00",
+      "danger": "#b42318",
+      "control": "#efe9c4",
+      "pb": "#963a12",
+      "shadowColor": "#8c845b",
+      "link": "#594900",
+      "logo": "#665400",
+      "logoBack": "#fffef6"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}

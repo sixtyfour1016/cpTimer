@@ -1,0 +1,84 @@
+{
+  "_comment": "Hand-written CFOP solves. Each segment is one expected step: `pre` = moves that are recognition (rotations, pre-AUF), `alg` = execution. The scramble is derived as the inverse of the solution, so the solve is valid by construction. Timing is generated in the test: `pauseMs` before each segment (default 500), then 100 ms per move every 125 ms.",
+  "solves": [
+    {
+      "id": "basic-one-look",
+      "segments": [
+        { "step": "cross", "alg": "D' R' F' L2", "caseName": "D", "pauseMs": 0 },
+        { "step": "f2l-1", "alg": "U R U' R'", "caseName": "FR" },
+        { "step": "f2l-2", "alg": "L' U' L", "caseName": "FL" },
+        { "step": "f2l-3", "alg": "U L U' L'", "caseName": "BL" },
+        { "step": "f2l-4", "alg": "R' U R", "caseName": "BR" },
+        { "step": "oll", "pre": "U", "alg": "R U R' U R U2 R'", "caseName": "OLL 27", "pauseMs": 900 },
+        { "step": "pll", "pre": "U2", "alg": "R U R' U' R' F R2 U' R' U' R U R' F'", "caseName": "T-perm", "pauseMs": 700 },
+        { "step": "auf", "alg": "U'", "caseName": "U'" }
+      ]
+    },
+    {
+      "id": "rotations-between-pairs",
+      "segments": [
+        { "step": "cross", "alg": "R2 D' F2 D B", "caseName": "D", "pauseMs": 0 },
+        { "step": "f2l-1", "alg": "U R U' R'", "caseName": "FR" },
+        { "step": "f2l-2", "pre": "y", "alg": "U' R U R'", "caseName": "FR" },
+        { "step": "f2l-3", "pre": "y", "alg": "R U2 R' U' R U R'", "caseName": "FR" },
+        { "step": "f2l-4", "pre": "y", "alg": "R U' R'", "caseName": "FR" },
+        { "step": "oll", "alg": "F R U R' U' F'", "caseName": "OLL 45" },
+        { "step": "pll", "pre": "U'", "alg": "M2 U M U2 M' U M2", "caseName": "Ua-perm" },
+        { "step": "auf", "alg": "U2", "caseName": "U2" }
+      ]
+    },
+    {
+      "id": "two-look-ll",
+      "segments": [
+        { "step": "cross", "alg": "L' D2 F' R D", "caseName": "D", "pauseMs": 0 },
+        { "step": "f2l-1", "alg": "R U R'", "caseName": "FR" },
+        { "step": "f2l-2", "alg": "F U F'", "caseName": "FL" },
+        { "step": "f2l-3", "alg": "U' L U L'", "caseName": "BL" },
+        { "step": "f2l-4", "alg": "U R' U' R", "caseName": "BR" },
+        { "step": "eoll", "alg": "F R U R' U' F'", "caseName": "line" },
+        { "step": "ocll", "pre": "U2", "alg": "R U2 R' U' R U' R'", "caseName": "OLL 26" },
+        { "step": "cpll", "alg": "R U R' U' R' F R2 U' R' U' R U R' F'", "caseName": "adjacent swap" },
+        { "step": "epll", "pre": "U", "alg": "M2 U' M U2 M' U' M2", "caseName": "Ub-perm" },
+        { "step": "auf", "alg": "U", "caseName": "U" }
+      ]
+    },
+    {
+      "id": "cross-on-top-oll-skip",
+      "segments": [
+        { "step": "cross", "pre": "x2", "alg": "R2 D F2 D' L", "caseName": "U", "pauseMs": 0 },
+        { "step": "f2l-1", "alg": "R U' R'", "caseName": "FR" },
+        { "step": "f2l-2", "alg": "L' U L", "caseName": "FL" },
+        { "step": "f2l-3", "alg": "U L U2 L'", "caseName": "BL" },
+        { "step": "f2l-4", "alg": "R' U' R", "caseName": "BR" },
+        { "step": "oll", "alg": "", "caseName": "OLL skip", "pauseMs": 0 },
+        { "step": "pll", "pre": "U'", "alg": "R U R' F' R U R' U' R' F R2 U' R'", "caseName": "Jb-perm" }
+      ]
+    },
+    {
+      "id": "long-pairs-pll-skip",
+      "segments": [
+        { "step": "cross", "alg": "B D2 R' D F'", "caseName": "D", "pauseMs": 0 },
+        { "step": "f2l-1", "alg": "R U R' U' R U R' U' R U R'", "caseName": "FR" },
+        { "step": "f2l-2", "alg": "U2 L' U L U' L' U' L", "caseName": "FL" },
+        { "step": "f2l-3", "alg": "U' R' U2 R", "caseName": "BR" },
+        { "step": "f2l-4", "alg": "L U L'", "caseName": "BL" },
+        { "step": "oll", "pre": "U", "alg": "R U2 R2 U' R2 U' R2 U2 R", "caseName": "OLL 22" },
+        { "step": "pll", "alg": "", "caseName": "PLL skip", "pauseMs": 0 },
+        { "step": "auf", "alg": "U'", "caseName": "U'" }
+      ]
+    },
+    {
+      "id": "rotated-ll-g-perm",
+      "segments": [
+        { "step": "cross", "alg": "F' D R2 D' B2", "caseName": "D", "pauseMs": 0 },
+        { "step": "f2l-1", "alg": "U' R U R'", "caseName": "FR" },
+        { "step": "f2l-2", "alg": "U L' U' L", "caseName": "FL" },
+        { "step": "f2l-3", "alg": "L U' L'", "caseName": "BL" },
+        { "step": "f2l-4", "alg": "U2 R' U R", "caseName": "BR" },
+        { "step": "oll", "pre": "y2", "alg": "r U R' U R U2 r'", "caseName": "OLL 7" },
+        { "step": "pll", "pre": "y U", "alg": "R2 U R' U R' U' R U' R2 U' D R' U R D'", "caseName": "Ga-perm" },
+        { "step": "auf", "alg": "U2", "caseName": "U2" }
+      ]
+    }
+  ]
+}

@@ -1,0 +1,131 @@
+.cube-editor {
+  padding: 14px 0 4px;
+  border-bottom: 1px solid var(--border);
+}
+
+.cube-editor-title {
+  margin: 0 0 10px;
+  font-size: 15px;
+}
+
+.cube-editor-grid {
+  display: grid;
+  grid-template-columns: 160px minmax(0, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+
+.cube-editor-preview {
+  height: 160px;
+  box-sizing: border-box;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 4%, transparent);
+  overflow: hidden;
+}
+
+.cube-editor-controls {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+.ca-presets,
+.ca-bottom {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+
+.ca-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 5px 10px;
+  font-size: 13px;
+}
+
+.ca-chip[aria-checked='true'],
+.ca-chip[aria-checked='true']:disabled {
+  opacity: 1;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 1px var(--accent);
+}
+
+.ca-custom[aria-checked='false'] {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.ca-chip[aria-checked='false']:not(:hover) {
+  box-shadow: none;
+}
+
+.ca-dots {
+  display: inline-flex;
+}
+
+.ca-dots i {
+  width: 8px;
+  height: 14px;
+}
+
+.ca-dots i:first-child { border-radius: 3px 0 0 3px; }
+.ca-dots i:last-child { border-radius: 0 3px 3px 0; }
+
+.ca-colours {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(112px, 1fr));
+  gap: 6px;
+}
+
+.ca-picker {
+  display: flex;
+  min-width: 0;
+  gap: 5px;
+  padding: 3px 6px 3px 3px;
+}
+
+.ca-picker .accent-hex {
+  min-width: 0;
+  overflow: hidden;
+  font-size: 11px;
+  letter-spacing: 0;
+}
+
+.ca-picker input[type='color'] {
+  width: 26px;
+  height: 22px;
+  padding: 0;
+  flex: none;
+  border: 1px solid color-mix(in srgb, var(--text) 35%, transparent);
+  border-radius: 4px;
+  background: transparent;
+}
+
+.ca-picker input[type='color']::-webkit-color-swatch-wrapper { padding: 0; }
+.ca-picker input[type='color']::-webkit-color-swatch { border: 0; border-radius: 3px; }
+.ca-picker input[type='color']::-moz-color-swatch { border: 0; border-radius: 3px; }
+
+.ca-face {
+  font-weight: 650;
+  font-size: 12px;
+  min-width: 0;
+  flex: none;
+}
+
+.ca-bottom .segmented {
+  width: auto;
+}
+
+@media (max-width: 560px) {
+  .cube-editor-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .cube-editor-preview {
+    height: 170px;
+  }
+}

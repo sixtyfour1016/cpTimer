@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 2,
+  "id": "cstimer-white",
+  "name": "Chalk",
+  "author": "cpTimer staging palette",
+  "description": "A quiet blue-white palette with deep slate text.",
+  "theme": {
+    "dark": false,
+    "style": "soft",
+    "colors": {
+      "bg": "#f1f4fa",
+      "bg2": "#f1f4fa",
+      "panel": "#fcfdff",
+      "panelStrong": "#fcfdff",
+      "border": "#ccd5e2",
+      "text": "#182234",
+      "muted": "#5d6c82",
+      "accent": "#345da8",
+      "onAccent": "#ffffff",
+      "ready": "#14703c",
+      "holding": "#b42318",
+      "inspect": "#8a4c00",
+      "danger": "#b42318",
+      "control": "#e1e9f6",
+      "pb": "#9a3412",
+      "shadowColor": "#60708b",
+      "link": "#2b589c",
+      "logo": "#345da8",
+      "logoBack": "#ffffff"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}

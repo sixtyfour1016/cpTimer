@@ -1,0 +1,180 @@
+/* Solve dialog, left column: penalty, facts, scramble, reconstruction, comment. */
+
+.solve-main {
+  gap: 16px;
+}
+
+/* Penalty: sized to its content, centred under the time. */
+.solve-penalty {
+  display: flex;
+  justify-content: center;
+}
+
+.solve-penalty .segmented {
+  padding: 3px;
+}
+
+.solve-penalty .segmented button {
+  min-width: 60px;
+  min-height: 32px;
+  padding: 0 14px;
+  justify-content: center;
+  font-size: 14px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Previous / next: clearly buttons, not decoration. */
+.solve-nav .icon-button {
+  flex: none;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  padding: 0;
+  border-color: var(--border);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+}
+
+.solve-nav .icon-button:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 22%, transparent);
+  border-color: var(--accent);
+  color: var(--text);
+}
+
+.solve-nav .icon-button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.solve-nav .icon-button:disabled {
+  opacity: 0.3;
+}
+
+.solve-raw {
+  margin: -6px 0 0;
+  text-align: center;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  cursor: help;
+}
+
+/* Small uppercase label, shared by facts and block headings. */
+.solve-label {
+  font-size: 11px;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
+.solve-block {
+  display: grid;
+  gap: 8px;
+  min-width: 0;
+}
+
+.solve-block-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 26px;
+}
+
+/* The glyph's right edge lines up with the scramble box below. */
+.solve-block-head .icon-button {
+  padding: 4px;
+  margin-right: -4px;
+}
+
+/* Reconstruction: one row per step, moves wrap in the middle. */
+.recon-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  overflow: hidden;
+}
+
+.recon-line {
+  display: grid;
+  grid-template-columns: minmax(0, 9.5rem) minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 4px 12px;
+  padding: 7px 12px;
+  font-size: 13px;
+}
+
+.recon-line + .recon-line {
+  border-top: 1px solid color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.recon-step {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 2px 6px;
+  min-width: 0;
+}
+
+.recon-label {
+  font-weight: 600;
+  color: var(--muted);
+}
+
+.recon-tag {
+  padding: 0 6px;
+  border-radius: 999px;
+  font-size: 11px;
+  color: var(--muted);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.recon-moves {
+  min-width: 0;
+  font: 13px/1.6 var(--font-scramble);
+  word-spacing: 0.1em;
+  overflow-wrap: anywhere;
+}
+
+.recon-time {
+  font-variant-numeric: tabular-nums;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+}
+
+/* Comment: grows with its text, no inner scrollbar. */
+.solve-comment textarea {
+  resize: none;
+  overflow-y: hidden;
+  box-sizing: border-box;
+  line-height: 1.5;
+}
+
+.solve-cube {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.solve-cube-setup {
+  font-size: 0.85em;
+}
+
+.solve-copy { display: inline-flex; align-items: center; gap: 4px; }
+.solve-copy.copied { color: var(--text); }
+.solve-copied { font-size: 11px; font-weight: 600; }
+
+.recon-orient { margin: 0 0 6px; font-size: 0.8em; }
+.pov-setup { display: grid; gap: 10px; }
+.pov-setup p { margin: 0; }
+.pov-setup-stage { display: grid; gap: 8px; grid-template-columns: minmax(0, 3fr) minmax(0, 2fr); }
+.pov-setup-stage video, .pov-setup-cube { width: 100%; height: clamp(145px, 29vh, 285px); border-radius: 10px; }
+.pov-setup-stage video { object-fit: contain; background: #000; }
+.pov-setup-cube { background: var(--panel); border: 1px solid var(--border); }
+.pov-setup-cube .cube3d { height: 100%; }
+.pov-setup-controls { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+.pov-setup-controls output { margin-right: auto; }
+.pov-calibration-dialog .pov-live-stage { grid-template-columns: minmax(0, 1fr); }

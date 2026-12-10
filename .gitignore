@@ -1,0 +1,30 @@
+node_modules/
+dist/
+datasets/synth-*/
+out/
+*.log
+.DS_Store
+
+# Local GPU session: environments and downloaded/generated assets
+.venv-*/
+/ph/
+/package/
+*.tgz
+datasets/blender/
+datasets/real-*/
+datasets/blender-det/
+datasets/models/
+datasets/obs-cache/
+datasets/decode-logs/
+datasets/reco/
+datasets/real-solves/
+datasets/live-clips/
+datasets/clip-test.webm
+
+# Local-only: external tools and their ports (magic-stew has no licence, cubed-core is AGPL)
+magic-stew-stock-*/
+cubed-core-reference/
+tools/msvision/detector.py
+
+# Local-only third-party rank graphics; not included in production builds.
+/packages/app/local-rank-art/

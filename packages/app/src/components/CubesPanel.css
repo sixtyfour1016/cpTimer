@@ -1,0 +1,645 @@
+.cubes-head {
+  display: flex;
+  align-items: flex-start;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 8px 12px;
+}
+
+.cubes-head > .tab-intro {
+  flex: 1 1 220px;
+  min-width: 0;
+}
+
+.cubes-head > button {
+  flex: none;
+  justify-content: center;
+  min-width: 108px;
+  white-space: nowrap;
+}
+
+.cubes-list,
+.cp-results,
+.cp-log {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.cube-item {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cp-open,
+.cp-pick {
+  border: none;
+  background: transparent;
+  box-shadow: none;
+  padding: 2px 0;
+  text-align: left;
+  color: inherit;
+  cursor: pointer;
+}
+
+.cp-open {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: flex-start;
+  gap: 2px;
+  min-width: 0;
+  flex: 1;
+}
+
+.cube-name {
+  font-weight: 550;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.cube-badge {
+  font-size: 12px;
+  font-weight: 600;
+  color: var(--link, var(--accent));
+}
+
+.cube-model {
+  font-size: 14px;
+}
+
+.cube-summary {
+  font-size: 13px;
+}
+
+.cubes-archived {
+  margin-top: 14px;
+}
+
+.cubes-archived summary {
+  cursor: pointer;
+  color: var(--muted);
+  padding: 4px 0;
+}
+
+.cp-back,
+.cp-remove {
+  padding: 0;
+  border: none;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+}
+
+.cp-back {
+  margin-bottom: 6px;
+  color: var(--link, var(--accent));
+}
+
+.cp-remove {
+  color: var(--muted);
+}
+
+.cp-remove:hover {
+  color: var(--danger);
+}
+
+.cp-title {
+  margin: 4px 0 10px;
+  font-size: 17px;
+}
+
+.cp-sub {
+  margin: 20px 0 6px;
+}
+
+.cp-search {
+  width: 100%;
+  box-sizing: border-box;
+  min-height: 38px;
+  padding: 8px 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+}
+
+.cp-search::placeholder {
+  color: color-mix(in srgb, var(--text) 55%, transparent);
+  opacity: 1;
+}
+
+.cp-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 8px 0;
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cp-results {
+  max-height: 340px;
+  overflow-y: auto;
+}
+
+.cp-pick {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  padding: 8px 4px;
+  border-bottom: 1px solid var(--border);
+  border-radius: 0;
+}
+
+.cp-pick:hover,
+.cp-open:hover .cube-name {
+  color: var(--link, var(--accent));
+}
+
+.cp-empty {
+  padding: 8px 4px;
+}
+
+.cp-field {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 10px 0;
+  border-bottom: 1px solid var(--border);
+}
+
+.cp-field > .setting-label {
+  padding-top: 6px;
+  flex-shrink: 0;
+}
+
+.cp-field-control {
+  display: flex;
+  flex: 1;
+  justify-content: flex-end;
+  min-width: 0;
+  max-width: 340px;
+}
+
+.cp-field-control input[type='text'],
+.cp-field-control textarea {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.level {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 4px;
+}
+
+.level-ends {
+  display: flex;
+  justify-content: space-between;
+  align-self: stretch;
+  padding: 0 4px;
+  font-size: 12px;
+  font-weight: 500;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+}
+
+.level-help {
+  align-self: stretch;
+  margin: 0;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  text-align: right;
+}
+
+.segmented.level-steps button {
+  min-width: 32px;
+  min-height: 32px;
+  padding: 5px 8px;
+  justify-content: center;
+  text-align: center;
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+  opacity: 1;
+}
+
+.segmented.level-steps button[aria-checked='true'] {
+  color: var(--on-accent);
+  font-weight: 700;
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.segmented.level-steps button:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* Version: the full label, wrapped, in a rounded box instead of a one-line pill. */
+.cp-field-control .select-trigger.cp-version,
+html[data-style] .cp-field-control .select-trigger.cp-version {
+  width: 100%;
+  max-width: none;
+  min-height: 36px;
+  padding: 7px 12px;
+  border-radius: 12px;
+  text-align: left;
+  white-space: normal;
+}
+
+.cp-version .select-value {
+  display: -webkit-box;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 3;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  font-weight: 500;
+}
+
+.cp-notice {
+  margin: 4px 0 8px;
+  padding: 6px 10px;
+  border-left: 2px solid var(--accent);
+  font-size: 13px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--accent) 10%, transparent);
+}
+
+/* One action style for every row: small bordered buttons in a group; Delete is the danger one. */
+.cp-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+
+.cp-actions button,
+.cp-lube-head .cp-add {
+  min-height: 32px;
+  padding: 0 12px;
+  justify-content: center;
+  font-size: 13px;
+  white-space: nowrap;
+  border: 1px solid var(--border);
+}
+
+html[data-style] .cp-actions button.danger {
+  color: var(--danger);
+  border-color: color-mix(in srgb, var(--danger) 50%, var(--border));
+}
+
+html[data-style] .cp-actions button.danger:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--danger) 16%, transparent);
+  border-color: var(--danger);
+  color: var(--danger);
+}
+
+html[data-style='terminal'] .cp-actions button.danger:hover:not(:disabled) {
+  background: var(--danger);
+  color: var(--bg);
+}
+
+.cp-search {
+  margin-bottom: 8px;
+}
+
+.cp-log {
+  padding-bottom: 12px;
+}
+
+.cp-log-diff {
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cp-log li {
+  padding: 8px 0;
+  border-bottom: 1px solid var(--border);
+  font-size: 14px;
+}
+
+.cp-log-head {
+  display: flex;
+  gap: 10px;
+  font-weight: 550;
+}
+
+.cp-log-head .muted {
+  font-weight: 400;
+}
+
+@media (max-width: 560px) {
+  .cube-item,
+  .cp-field {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .cp-field-control,
+  .level {
+    max-width: none;
+    align-items: stretch;
+  }
+  .level-steps {
+    display: flex;
+  }
+  .segmented.level-steps button {
+    flex: 1;
+    min-width: 0;
+  }
+  .level-help {
+    text-align: left;
+  }
+}
+
+.cp-crumbs {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 8px;
+}
+
+.cp-crumb {
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--link, var(--accent));
+  cursor: pointer;
+  font: inherit;
+}
+
+.cp-hint {
+  margin: 4px 0;
+  font-size: 13px;
+}
+
+.cp-lube {
+  container-type: inline-size;
+  margin: 12px 0;
+}
+
+.cp-lube-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 36px;
+  margin-bottom: 4px;
+}
+
+.cp-confirm {
+  flex: 1 0 100%;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  padding-top: 8px;
+}
+
+.cube-item.is-active {
+  border-left: 2px solid var(--accent);
+  padding-left: 10px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+/* Terminal gives every hovered button a solid accent block; a row that opens a cube should not. */
+html[data-style='terminal'] .cp-open:hover,
+html[data-style='terminal'] .cp-pick:hover,
+html[data-style='terminal'] .cp-crumb:hover,
+html[data-style='terminal'] .cp-back:hover,
+html[data-style='terminal'] .cp-remove:hover {
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  border-color: transparent;
+  color: inherit;
+}
+.cp-confirm-text {
+  color: var(--danger);
+}
+.cp-delete-row {
+  margin-top: 28px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+}
+
+.cp-confirm.cp-confirm-inline {
+  flex: 0 1 auto;
+  padding-top: 0;
+  justify-content: flex-start;
+}
+
+/* ---- lube rows ------------------------------------------------------------ */
+
+.cp-lube-empty {
+  margin: 2px 0 6px;
+  font-size: 13px;
+}
+
+.cp-lube-cols,
+.cp-lube-row {
+  display: grid;
+  grid-template-columns: minmax(120px, 1fr) 184px 100px;
+  align-items: center;
+  gap: 8px 12px;
+}
+
+.cp-lube-cols {
+  padding: 0 0 4px;
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+}
+
+.cp-lube-row {
+  margin-bottom: 8px;
+}
+
+.cp-lube-row > .select-trigger {
+  min-width: 0;
+}
+
+.cp-lube-row .select-trigger,
+.cp-lube-row input,
+.cp-lube-row button,
+.cp-savebar input,
+.cp-savebar button {
+  min-height: 36px;
+  box-sizing: border-box;
+}
+
+.cp-drops {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.cp-drops input {
+  width: 52px;
+  padding: 0 4px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 5%, transparent);
+  text-align: center;
+  font-variant-numeric: tabular-nums;
+  appearance: textfield;
+  -moz-appearance: textfield;
+}
+
+.cp-drops input::-webkit-outer-spin-button,
+.cp-drops input::-webkit-inner-spin-button {
+  -webkit-appearance: none;
+  margin: 0;
+}
+
+.cp-step {
+  justify-content: center;
+  width: 36px;
+  padding: 0;
+  font-size: 18px;
+  line-height: 1;
+}
+
+.cp-drops-unit {
+  min-width: 38px;
+  margin-left: 2px;
+  font-size: 13px;
+  color: color-mix(in srgb, var(--text) 78%, transparent);
+}
+
+.cp-lube-row .cp-remove {
+  justify-content: center;
+  gap: 6px;
+  min-height: 36px;
+  padding: 0 12px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--text) 6%, transparent);
+  color: var(--text);
+  font-size: 13px;
+  white-space: nowrap;
+}
+
+.cp-lube-row .cp-remove:hover {
+  color: var(--danger);
+}
+
+.cp-lube-row :focus-visible,
+.cp-savebar :focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+/* ---- unsaved-change bar ----------------------------------------------------- */
+
+.cp-savebar {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 14px;
+  margin: 12px 0;
+  border: 1px solid var(--accent);
+  border-radius: 12px;
+  background: color-mix(in srgb, var(--accent) 7%, transparent);
+}
+
+.cp-savebar-head {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.cp-savebar-summary {
+  font-size: 14px;
+  color: var(--text);
+  overflow-wrap: anywhere;
+}
+
+.cp-kinds-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.cp-kinds-label {
+  font-size: 13px;
+  color: var(--muted);
+}
+
+.cp-kinds {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.cp-kinds button {
+  padding: 0 12px;
+  font-size: 14px;
+  color: var(--text);
+}
+
+.cp-kinds button[aria-checked='true'] {
+  background: var(--accent);
+  border-color: transparent;
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.cp-savebar .cp-note {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 12px;
+  color: var(--text);
+  background: color-mix(in srgb, var(--text) 8%, transparent);
+}
+
+.cp-savebar .cp-note::placeholder {
+  color: color-mix(in srgb, var(--text) 62%, transparent);
+  opacity: 1;
+}
+
+.cp-savebar-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+@container (max-width: 440px) {
+  .cp-lube-cols {
+    display: none;
+  }
+  .cp-lube-row {
+    grid-template-columns: minmax(0, 1fr) auto;
+    padding-bottom: 10px;
+    border-bottom: 1px solid var(--border);
+  }
+  .cp-lube-row > .select-trigger {
+    grid-column: 1;
+    grid-row: 1;
+  }
+  .cp-lube-row > .cp-drops {
+    grid-column: 1 / -1;
+    grid-row: 2;
+  }
+  .cp-lube-row .cp-remove {
+    grid-column: 2;
+    grid-row: 1;
+  }
+}
+
+@media (max-width: 560px) {
+  .cp-savebar {
+    padding: 12px;
+  }
+  .cp-savebar-actions > button {
+    flex: 1;
+    justify-content: center;
+    padding: 0 8px;
+    white-space: nowrap;
+  }
+}

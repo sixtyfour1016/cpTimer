@@ -1,0 +1,82 @@
+.lube-picker {
+  margin: 8px 0 12px;
+}
+
+.lube-picker .button-row {
+  margin-top: 8px;
+}
+
+.lube-cubes {
+  margin: 0;
+  padding-left: 18px;
+}
+
+.lube-results {
+  max-height: 300px;
+  margin-bottom: 8px;
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+}
+
+.lube-results .cp-pick {
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 2px 12px;
+  padding: 8px 12px;
+}
+
+.lube-results .cp-pick:last-child {
+  border-bottom: none;
+}
+
+.lube-results .cp-pick .cp-pick-detail {
+  font-size: 13px;
+}
+
+html[data-style] .lube-results .cp-pick.is-picked,
+html[data-style] .lube-results .cp-pick.is-picked:hover:not(:disabled) {
+  background: color-mix(in srgb, var(--accent) 18%, transparent);
+  border-color: color-mix(in srgb, var(--accent) 35%, transparent);
+  box-shadow: inset 3px 0 0 var(--accent) !important;
+  color: var(--text);
+}
+
+html[data-style] .lube-results .cp-pick.is-picked .muted {
+  color: color-mix(in srgb, var(--text) 80%, transparent);
+}
+
+.lube-legend {
+  margin: 0 0 8px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.lube-confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 12px;
+  margin-bottom: 10px;
+  padding: 10px 12px;
+  border: 1px solid var(--accent);
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 8%, transparent);
+}
+
+.lube-confirm-text {
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+  min-width: 0;
+  font-size: 13px;
+}
+
+.lube-confirm-text strong {
+  font-size: 14px;
+}
+
+.lube-confirm .primary {
+  min-height: 34px;
+  white-space: nowrap;
+}

@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 2,
+  "id": "cstimer-maroon",
+  "name": "Berry Bloom",
+  "author": "cpTimer staging palette",
+  "description": "A soft berry accent over pale, readable surfaces.",
+  "theme": {
+    "dark": false,
+    "style": "soft",
+    "colors": {
+      "bg": "#f8edf3",
+      "bg2": "#f8edf3",
+      "panel": "#fff8fc",
+      "panelStrong": "#fff8fc",
+      "border": "#dfc6d5",
+      "text": "#2b1b27",
+      "muted": "#665365",
+      "accent": "#8d365f",
+      "onAccent": "#ffffff",
+      "ready": "#176b3a",
+      "holding": "#b42318",
+      "inspect": "#8a4c00",
+      "danger": "#b42318",
+      "control": "#f1dce8",
+      "pb": "#9a3412",
+      "shadowColor": "#8d6a7e",
+      "link": "#78284f",
+      "logo": "#8d365f",
+      "logoBack": "#fff8fc"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}

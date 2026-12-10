@@ -1,0 +1,8 @@
+{
+  "name": "@cube/insights",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Player profile and insights: overview, progress, consistency, time of day, CFOP phases vs real solvers, written strengths and weaknesses",
+  "exports": { ".": "./src/index.ts" }
+}

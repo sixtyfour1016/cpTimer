@@ -1,0 +1,13 @@
+.export-dialog { width: min(940px, 96vw); }
+.export-dialog .export-options { border: 0; padding: 0; margin: 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
+.export-options label { display: flex; gap: 8px; align-items: center; }
+.export-options small { flex-basis: 100%; color: var(--muted); }
+.export-preview { position: relative; }
+.export-preview canvas, .export-result video { display: block; max-width: 100%; max-height: 55vh; width: auto; margin: 12px auto; border-radius: 8px; }
+.export-source { position: absolute; width: 1px; height: 1px; opacity: 0; pointer-events: none; }
+.export-transport, .export-progress { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
+.export-transport input { flex: 1; min-width: 100px; }
+.export-progress progress { flex: 1; }
+.export-codec { color: var(--muted); }
+.export-result a { display: inline-block; margin-right: 12px; }
+.export-dialog [role=alert] { color: var(--danger); }

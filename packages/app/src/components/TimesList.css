@@ -1,0 +1,107 @@
+/* Markers (practice, comment) stay inside the time cell, clearly apart from the next column. */
+.times .time-wrap {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+  white-space: nowrap;
+}
+
+.times .time-wrap .practice-dot,
+.times .time-wrap .has-comment {
+  margin-left: 0;
+  flex: none;
+}
+
+.times table {
+  table-layout: auto;
+  width: 100%;
+}
+
+/* Numeric columns take their content width and never truncate; only the cube column shrinks. */
+.times table td,
+.times table th {
+  max-width: none;
+  overflow: visible;
+  text-overflow: clip;
+  white-space: nowrap;
+  padding-left: 6px;
+  padding-right: 6px;
+}
+
+.times table td.time-cell {
+  padding-right: 10px;
+}
+
+.times table td.cube-cell,
+.times table th.cube-head {
+  width: 100%;
+  max-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.times .cube-cell {
+  color: var(--muted);
+  font-family: inherit;
+  font-size: 12px;
+}
+
+.times-sentinel {
+  height: 1px;
+}
+
+.times--compact td {
+  padding-top: 1px;
+  padding-bottom: 1px;
+}
+
+.times--comfortable td {
+  padding-top: 8px;
+  padding-bottom: 8px;
+}
+
+/* A thin bar under a solve's time while its video is being reconstructed. */
+.times .recon-bar {
+  display: block;
+  height: 3px;
+  margin-top: 3px;
+  border-radius: 2px;
+  background: var(--border);
+  overflow: hidden;
+}
+.times .recon-bar > span {
+  display: block;
+  height: 100%;
+  border-radius: inherit;
+  background: var(--accent);
+  transition: width 0.6s ease;
+}
+
+/* ---- csTimer-style list: solve numbers, PB cells, the count and mean above ---- */
+
+.times .index-head,
+.times .index-cell {
+  width: 1%;
+  padding-right: 10px;
+  color: var(--muted);
+  text-align: right;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+}
+
+/* The session's best single and best averages, in the theme's PB colour (csTimer's col-pbs). */
+.times td.pb,
+.times td.pb .time-button {
+  color: var(--pb, var(--accent));
+  font-weight: 700;
+}
+
+.times-summary {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 4px 14px;
+  margin: 0 0 8px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}

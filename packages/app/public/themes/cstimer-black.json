@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 2,
+  "id": "cstimer-black",
+  "name": "Graphite Night",
+  "author": "cpTimer staging palette",
+  "description": "A deep blue-grey palette with cool, high-contrast accents.",
+  "theme": {
+    "dark": true,
+    "style": "soft",
+    "colors": {
+      "bg": "#121822",
+      "bg2": "#121822",
+      "panel": "#202a38",
+      "panelStrong": "#202a38",
+      "border": "#3c495a",
+      "text": "#e7eef8",
+      "muted": "#aab8ca",
+      "accent": "#a5c7ff",
+      "onAccent": "#0b0d12",
+      "ready": "#74d99a",
+      "holding": "#ff8c84",
+      "inspect": "#ffd166",
+      "danger": "#ff8c84",
+      "control": "#273344",
+      "pb": "#ffbd70",
+      "shadowColor": "#05080c",
+      "link": "#b7d1ff",
+      "logo": "#a5c7ff",
+      "logoBack": "#202a38"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}

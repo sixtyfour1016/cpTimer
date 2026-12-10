@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 2,
+  "id": "solarized-light",
+  "name": "Tideglass",
+  "author": "cpTimer staging palette",
+  "description": "A pale blue-green palette with deep teal links and controls.",
+  "theme": {
+    "dark": false,
+    "style": "soft",
+    "colors": {
+      "bg": "#e7f1f3",
+      "bg2": "#e7f1f3",
+      "panel": "#f7fcfd",
+      "panelStrong": "#f7fcfd",
+      "border": "#c0d5da",
+      "text": "#173036",
+      "muted": "#526e75",
+      "accent": "#176a73",
+      "onAccent": "#ffffff",
+      "ready": "#176b3a",
+      "holding": "#b42318",
+      "inspect": "#8a4c00",
+      "danger": "#b42318",
+      "control": "#d8e9ec",
+      "pb": "#9b3d12",
+      "shadowColor": "#63848c",
+      "link": "#0f5861",
+      "logo": "#176a73",
+      "logoBack": "#f7fcfd"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}

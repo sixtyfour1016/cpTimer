@@ -1,0 +1,10 @@
+{
+  "name": "@cube/trainer",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "description": "F2L, OLL and PLL case library, per-case stats from solves, weak-case ranking and drills",
+  "exports": {
+    ".": "./src/index.ts"
+  }
+}

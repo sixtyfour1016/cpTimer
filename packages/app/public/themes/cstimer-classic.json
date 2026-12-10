@@ -1,0 +1,39 @@
+{
+  "format": "cube-timer-theme",
+  "version": 3,
+  "id": "cstimer-classic",
+  "name": "Aurora Dawn",
+  "author": "cpTimer staging palette",
+  "description": "A cool, high-contrast light palette with clean white surfaces.",
+  "theme": {
+    "dark": false,
+    "style": "soft",
+    "colors": {
+      "bg": "#eaf4f5",
+      "bg2": "#eaf4f5",
+      "panel": "#ffffff",
+      "panelStrong": "#ffffff",
+      "border": "#bfd4d8",
+      "text": "#102a30",
+      "muted": "#496067",
+      "accent": "#126b77",
+      "onAccent": "#ffffff",
+      "ready": "#0a6b3b",
+      "holding": "#b42318",
+      "inspect": "#8a4c00",
+      "danger": "#b42318",
+      "control": "#e3eff1",
+      "pb": "#9a3412",
+      "shadowColor": "#789198",
+      "link": "#0f5d6b",
+      "logo": "#126b77",
+      "logoBack": "#ffffff"
+    },
+    "fonts": {
+      "ui": "inter",
+      "timer": "jetbrains-mono",
+      "scramble": "jetbrains-mono"
+    },
+    "gradient": false
+  }
+}
