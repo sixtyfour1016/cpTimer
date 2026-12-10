@@ -1,3 +1,4 @@
+import { LOCAL_VISION_ENABLED } from '../camera/visionClient.js';
 import { PANEL_NAMES } from '../layout/model.js';
 import { PANEL_FIELDS, optionsTitle, type ConfigurablePanel, type Field } from '../layout/panel-options.js';
 import { Icon, Modal } from './Modal.js';
@@ -44,7 +45,7 @@ export function PanelOptionsForm({ panel, options, onChange }: { panel: Configur
     onChange((prev) => ({ ...prev, [key]: typeof next === 'function' ? (next as (p: unknown) => unknown)(prev[key]) : next }));
   return (
     <div className="po-fields">
-      {fields.map((f) => (
+      {fields.filter((f) => LOCAL_VISION_ENABLED || panel !== 'camera' || (f.key !== 'checkScramble' && f.key !== 'reconstruct')).map((f) => (
         <div key={f.key} className={`po-field po-${f.kind}`}>
           {f.kind === 'toggle' && (
             <>

@@ -13,7 +13,7 @@ import { componentsOf, contentsLabel, isGlobal } from '../theme/globalTheme.js';
 import { DEFAULT_SOUNDS, SOUND_EVENTS, SOUND_EVENT_LABELS, SOUND_THEMES, normaliseSounds, playSound, type SoundSettings } from '../sound/sounds.js';
 import { Icon, Modal } from './Modal.js';
 import { Select } from './Select.js';
-import { visionHealthy } from '../camera/visionClient.js';
+import { LOCAL_VISION_ENABLED, visionHealthy } from '../camera/visionClient.js';
 import { CubeAppearanceEditor } from './CubeAppearanceEditor.js';
 import { WallpaperEditor } from './WallpaperEditor.js';
 import { normaliseWallpaper } from '../wallpaper/model.js';
@@ -22,7 +22,7 @@ import { LubesPanel } from './LubesPanel.js';
 import './SettingsDialog.css';
 import type { EventId } from '@cube/timer';
 
-export type SettingsTab = 'timer' | 'appearance' | 'sounds' | 'cube' | 'panels' | 'vision' | 'plugins' | 'data' | 'cubes' | 'lubes';
+export type SettingsTab = 'timer' | 'appearance' | 'sounds' | 'cube' | 'panels' | 'vision' | 'plugins' | 'data' | 'cubes' | 'lubes' | 'about';
 
 interface Props {
   open: boolean;
@@ -43,7 +43,6 @@ interface Props {
     exportBackup: () => void;
     importBackup: () => void;
     importCsTimer: () => void;
-    addSamples: () => void;
     exportCsv: () => void;
     exportTheme: () => void;
     importTheme: () => void;
@@ -61,6 +60,7 @@ const TABS: ReadonlyArray<{ id: SettingsTab; label: string }> = [
   { id: 'lubes', label: 'Lubes' },
   { id: 'plugins', label: 'Plugins' },
   { id: 'data', label: 'Data' },
+  { id: 'about', label: 'About' },
 ];
 
 /** What each page's Defaults button puts back (pages that are lists, not settings, have none). */
@@ -75,7 +75,7 @@ const TAB_DEFAULTS: Partial<Record<SettingsTab, ReadonlyArray<keyof Settings>>> 
 };
 
 /** Pages whose rows the search goes through. */
-const SEARCHABLE: readonly SettingsTab[] = ['timer', 'appearance', 'sounds', 'vision', 'plugins', 'data'];
+const SEARCHABLE: readonly SettingsTab[] = ['timer', 'appearance', 'sounds', 'vision', 'plugins', 'data', 'about'];
 
 /** The search text, lowercased; '' when not searching. */
 const SearchQuery = createContext('');
@@ -459,8 +459,8 @@ export function SettingsDialog({ open, tab, onTab, onClose, settings, onChange, 
             <>
               {tabTitle('vision')}
               <p className="muted tab-intro">
-                The camera can check your scramble and reconstruct every move of a filmed solve (3×3, timer input). Both
-                use the local cpTimer model service. Install the two licensed ONNX weights and Python dependencies before starting. <VisionServerState />
+                {LOCAL_VISION_ENABLED ? <>Scramble checking and automatic reconstruction use the local cpTimer model service. <VisionServerState /></> :
+                  <>Camera recording stays in this browser. To reconstruct a video, run the standalone tool locally and import its JSON on the solve page.</>}
               </p>
               <Row label="Camera panel" hint="These are also available by right-clicking the Camera panel and choosing Configure.">
                 {panelForm('camera')}
@@ -545,18 +545,22 @@ export function SettingsDialog({ open, tab, onTab, onClose, settings, onChange, 
                   <Icon name="upload" /> Import csTimer
                 </button>
               </Row>
-              <Row
-                label="Sample solves"
-                hint="Six real CFOP solves by top cubers, from public reconstructions, in a new session: open one to see the replay and the coach."
-              >
-                <button type="button" onClick={data.addSamples}>
-                  <Icon name="plus" /> Add sample solves
-                </button>
-              </Row>
               <section className="danger-zone" aria-label="Delete data">
                 <h3>Danger zone</h3>
                 <VideoStorageRow />
               </section>
+            </>
+          )}
+          {showTab('about') && (!q || 'about cptimer source code github report issues open source third-party notices licenses licence attribution'.includes(q)) && (
+            <>
+              {tabTitle('about')}
+              <p className="muted tab-intro">cpTimer is an open-source speedcubing timer.</p>
+              <Row label="Source code" hint="Browse the source and report issues on GitHub.">
+                <a href="https://github.com/sixtyfour1016/cpTimer" target="_blank" rel="noopener noreferrer">View source on GitHub</a>
+              </Row>
+              <Row label="Third-party licenses" hint="License texts and attribution for bundled components.">
+                <a href="/third-party-notices.html" target="_blank" rel="noopener noreferrer">Third-party notices</a>
+              </Row>
             </>
           )}
           {!q && defaultsKeys && (

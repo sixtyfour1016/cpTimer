@@ -10,7 +10,7 @@ import { db, loadSettings } from '../data/db.js';
 import type { OrientationColour } from '../data/settings.js';
 import type { DecodeReply, DecodeRequest } from './decode.worker.js';
 import { finishPenaltyPatch } from './finish-penalty.js';
-import { ClipJobGone, visionClipStart, visionClipWait, visionHealthy } from './visionClient.js';
+import { LOCAL_VISION_ENABLED, ClipJobGone, visionClipStart, visionClipWait, visionHealthy } from './visionClient.js';
 import { cameraBoxTrack } from '../share/follow.js';
 
 /** Colour to the fixed face it is the centre of (U white, F green, R red, D yellow, L orange, B blue). */
@@ -134,7 +134,7 @@ export function useVideoReconstruct(): VideoReconstruct {
   // After a reload, carry on with what was unfinished (once, though Strict Mode mounts twice).
   const resumed = useRef(false);
   useEffect(() => {
-    if (resumed.current) return;
+    if (!LOCAL_VISION_ENABLED || resumed.current) return;
     resumed.current = true;
     const saved = loadSaved();
     if (!saved.length) return;
@@ -144,6 +144,7 @@ export function useVideoReconstruct(): VideoReconstruct {
   }, [persist, pump]);
 
   const enqueue = useCallback((solveId: string, scramble: string) => {
+    if (!LOCAL_VISION_ENABLED) return;
     if (current.current?.solveId === solveId || queue.current.some((j) => j.solveId === solveId)) return;
     queue.current.push({ solveId, scramble });
     persist();
