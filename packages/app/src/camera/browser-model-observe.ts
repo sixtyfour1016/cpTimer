@@ -1,18 +1,9 @@
 import { ALL_FORMATS, BlobSource, VideoSampleSink, Input } from 'mediabunny';
 import type { FrameObservation } from '@cube/contracts';
 import { ModelObservationTracker, MODEL_CROP_SIDE } from '../../../vision/src/model-observation.js';
-import { readCubeBoxes, readPoseOutput, type Letterbox } from '../../../vision/src/model-tensors.js';
+import { readCubeBoxes, readPoseOutput } from '../../../vision/src/model-tensors.js';
+import { letterboxRgba, paddedCropLetterboxRgba } from '../../../vision/src/model-image.js';
 import { downloadStockModels } from './model-download.js';
-
-function letterbox(source:CanvasImageSource, left:number, top:number, width:number, height:number, target:OffscreenCanvas){
-  const scale=Math.min(target.width/width,target.height/height);
-  const w=Math.max(1,Math.round(width*scale)), h=Math.max(1,Math.round(height*scale));
-  const x=Math.floor((target.width-w)/2), y=Math.floor((target.height-h)/2);
-  const ctx=target.getContext('2d',{willReadFrequently:true})!;
-  ctx.fillStyle='#727272';ctx.fillRect(0,0,target.width,target.height);
-  ctx.drawImage(source,left,top,width,height,x,y,w,h);
-  return {transform:{scale,x,y,width,height} satisfies Letterbox, pixels:ctx.getImageData(0,0,target.width,target.height).data};
-}
 
 export async function loadBrowserModelSessions(
   progress: (name: string, fraction: number, attempt: number, source: 'network' | 'cache') => void,
@@ -53,7 +44,7 @@ export async function observeBrowserVideo(
       const pts0=await track.getFirstTimestamp();
       const sink=new VideoSampleSink(track,{hardwareAcceleration:'prefer-software'});
       const tracker=new ModelObservationTracker(), result:FrameObservation[]=[];
-      const [det,read,fit]=[640,256,MODEL_CROP_SIDE].map(edge=>new OffscreenCanvas(edge,edge)) as [OffscreenCanvas,OffscreenCanvas,OffscreenCanvas];
+      const det=new OffscreenCanvas(640,640);
       const raw = new OffscreenCanvas(1,1);
       const display = new OffscreenCanvas(1,1);
       let previous: {rect: [number,number,number,number]; energy:number} | undefined;
@@ -74,7 +65,7 @@ export async function observeBrowserVideo(
       }
       for await(const sample of sink.samples(pts0+startMs/1000,pts0+stopMs/1000+0.001)){
         const tMs=Math.max(0,(sample.timestamp-pts0)*1000),frame=result.length;
-        let canvas: OffscreenCanvas;
+        let image: {width:number;height:number;data:Uint8ClampedArray};
         try {
           const {width, height} = sample.visibleRect;
           if (width < 16 || height < 16 || width * height > 3840 * 2160) throw new Error('Unsupported decoded video size.');
@@ -84,10 +75,11 @@ export async function observeBrowserVideo(
             const bytes = new Uint8ClampedArray(width * height * 4);
             await videoFrame.copyTo(bytes, {format:'RGBA', layout:[{offset:0,stride:width*4}]});
             raw.getContext('2d',{willReadFrequently:true})!.putImageData(new ImageData(bytes,width,height),0,0);
+            image = {width,height,data:bytes};
             if (frame === 0) console.info('Browser reconstruction: decoded pixel', Array.from(bytes.slice(bytes.length >>> 1,(bytes.length >>> 1)+12)));
           } finally { videoFrame.close(); }
           if (!sample.rotation && !sample.flip && width === sample.displayWidth && height === sample.displayHeight) {
-            canvas = raw;
+            // Keep the exact VideoFrame RGBA bytes for deterministic model resampling.
           } else {
             if (display.width !== sample.displayWidth || display.height !== sample.displayHeight) {
               display.width = sample.displayWidth; display.height = sample.displayHeight;
@@ -98,11 +90,11 @@ export async function observeBrowserVideo(
             if(sample.flip) ctx.scale(-1,1);
             ctx.rotate(sample.rotation*Math.PI/180);
             ctx.drawImage(raw,-sample.squarePixelWidth/2,-sample.squarePixelHeight/2,sample.squarePixelWidth,sample.squarePixelHeight);
-            canvas=display;
+            image={width:display.width,height:display.height,data:ctx.getImageData(0,0,display.width,display.height).data};
           }
         } finally { sample.close(); }
-        const {width,height}=canvas;
-        const d=letterbox(canvas,0,0,width,height,det);
+        const {width,height}=image;
+        const d=letterboxRgba(image,det.width);
         if(frame===0) console.info("Browser reconstruction: first frame", width, height, Array.from(d.pixels.slice((320*640+320)*4,(320*640+324)*4)));
         const boxes=await run(box,d.pixels,640,(data,dims)=>{ for(let i=4*dims[2]!;i<data.length;i++) peakBox=Math.max(peakBox,data[i]!); return readCubeBoxes(data,dims,d.transform); });
         // Rank all detections, not just the first box. A static spare often has
@@ -133,16 +125,15 @@ export async function observeBrowserVideo(
         detected++;
         if (prior && !chosen.linked) tracker.reset();
         previous=chosen;
-        const [l,t,r,b]=chosen.rect,dx=Math.round((r-l)*.26),dy=Math.round((b-t)*.26);
-        const x=Math.max(0,l-dx),y=Math.max(0,t-dy),cw=Math.min(width,r+dx)-x,ch=Math.min(height,b+dy)-y;
-        const z=letterbox(canvas,x,y,cw,ch,read);
-        const q=letterbox(canvas,x,y,cw,ch,fit);
+        const [l,t,r,b]=chosen.rect;
+        const z=paddedCropLetterboxRgba(image,chosen.rect,256);
+        const q=paddedCropLetterboxRgba(image,chosen.rect,MODEL_CROP_SIDE);
         const {points,landmarks}=await run(pose,z.pixels,256,(data,dims)=>{ for(let i=4*dims[2]!;i<13*dims[2]!;i++) peakPose=Math.max(peakPose,data[i]!); return readPoseOutput(data,dims,z.transform); });
         pointCount += points.length;
         landmarkCount += landmarks.length;
         const position=<T extends {x:number;y:number}>(p:T):T=>({...p,x:p.x*q.transform.scale+q.transform.x,y:p.y*q.transform.scale+q.transform.y});
         const {observation}=tracker.process({ frame,tMs,box:chosen.rect,points:points.map(position),landmarks:landmarks.map(position),rgba:q.pixels,
-          cropTransform:[x,y,q.transform.scale,q.transform.x,q.transform.y] });
+          cropTransform:[...q.origin,q.transform.scale,q.transform.x,q.transform.y] });
         const cameraObservation = {...observation,cubeBox:{x:l/width,y:t/height,w:(r-l)/width,h:(b-t)/height}};
         result.push(cameraObservation);
         videoProgress(Math.min(1,Math.max(0,(tMs-startMs)/(stopMs-startMs))));
