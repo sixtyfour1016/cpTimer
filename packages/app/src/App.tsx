@@ -300,14 +300,17 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
 
   // ---- camera ---------------------------------------------------------------
 
-  const [cameraActive, setCameraActive] = useState(true);
+  // The panel is built in; only opening the camera requires the user's action.
+  const cameraActive = features.camera;
+  const setCameraActive = useCallback((active: boolean) =>
+    update({ features: { ...features, camera: active } }), [features, update]);
   const cameraBlocked =
     settings.inputMode !== 'timer'
       ? 'The camera films solves timed with the spacebar or touch. Switch input back to the timer to use it.'
       : view !== 'timer'
         ? 'The camera is off outside the timer.'
         : null;
-  const camera = useCamera(features.camera && cameraActive && cameraBlocked === null, settings.cameraId);
+  const camera = useCamera(cameraActive && cameraBlocked === null, settings.cameraId);
   const cameraPanelOptions = optionsFor('camera', settings.panelOptions);
   const effectiveDeviceId = effectiveCameraId(camera.stream, settings.cameraId);
   const activePovCalibration = cameraCalibrationFor(settings, effectiveDeviceId);
@@ -697,7 +700,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
   const commands = useMemo<Command[]>(() => {
     const onScreen: Record<ConfigurablePanel, boolean> = {
       timer: true,
-      camera: features.camera,
+      camera: true,
       stats: !hiddenPanels.includes('stats'),
       times: !hiddenPanels.includes('times'),
       trend: !!features.chart,
@@ -1075,7 +1078,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
                 {burst > 0 && <div key={burst} className="burst" aria-hidden="true" />}
               </main>
             ),
-            camera: features.camera && (
+            camera: (
               <CameraPanel
                 camera={camera}
                 phone={{ pairing: { state: 'idle' }, start: () => {}, stop: () => {} }}

@@ -61,7 +61,7 @@ export const contentsLabel = (components: readonly Component[]): string => {
 export function shownPanels(s: Settings): FixedPanelId[] {
   const hidden = s.hiddenPanels ?? [];
   return PANEL_IDS.filter((id) => {
-    if (id === 'timer') return true;
+    if (id === 'timer' || id === 'camera') return true;
     const feature = CARD_FEATURE[id];
     return feature ? !!s.features[feature] : !hidden.includes(id);
   });

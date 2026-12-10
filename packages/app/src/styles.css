@@ -2735,8 +2735,13 @@ html[data-style='terminal'] .drill-side {
   font-size: 13px;
 }
 
+.camera-off h2,
 .camera-off p {
   margin: 0;
+}
+
+.camera-off h2 {
+  font-size: 17px;
 }
 
 .camera-bar {

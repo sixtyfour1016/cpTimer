@@ -81,9 +81,10 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
         <div className="camera-viewport"><video ref={video} className="camera-live" autoPlay muted playsInline aria-label="Camera preview" /><div ref={overlay} className="camera-follow-overlay" aria-hidden="true" hidden /></div>
       ) : (
         <div className="camera-off">
+          <h2>Camera reconstruction</h2>
           <p className="muted">
             {blockedReason ?? (usingPhone ? (pairing.state === 'connecting' ? 'Connecting to the phone camera…' : 'Waiting for phone pairing…')
-              : pairing.state === 'error' ? 'No camera is active.' : camera.error ?? (active ? 'Starting camera…' : 'Camera is off. Solves are not filmed.'))}
+              : pairing.state === 'error' ? 'No camera is active.' : camera.error ?? (active ? 'Starting camera…' : 'Film and reconstruct 3×3 solves on this device.'))}
           </p>
           {!active && !blockedReason && (
             <button type="button" onClick={() => onActive(true)}>
@@ -110,7 +111,7 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
           {recording ? 'REC' : camera.stream ? (usingPhone ? 'Phone camera ready' : 'Ready') : ''}
         </span>
         {camera.stream && !camera.stream.getAudioTracks().some((track) => track.readyState === 'live') && <small className="muted">No microphone</small>}
-        {active && !blockedReason && <button type="button" className="ghost" disabled={!canSwitchSource || recording}
+        {active && !blockedReason && canSwitchSource && <button type="button" className="ghost" disabled={recording}
           onClick={pairing.state === 'idle' ? phone.start : phone.stop}>{pairing.state === 'idle' ? 'Use phone camera'
             : usingPhone && pairing.state !== 'ready' ? 'Cancel pairing' : 'Use laptop camera'}</button>}
         {active && !blockedReason && pairing.state === 'error' && <button type="button" className="ghost" disabled={!canSwitchSource || recording}
