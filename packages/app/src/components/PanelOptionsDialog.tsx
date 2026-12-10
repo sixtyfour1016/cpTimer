@@ -45,7 +45,7 @@ export function PanelOptionsForm({ panel, options, onChange }: { panel: Configur
     onChange((prev) => ({ ...prev, [key]: typeof next === 'function' ? (next as (p: unknown) => unknown)(prev[key]) : next }));
   return (
     <div className="po-fields">
-      {fields.filter((f) => LOCAL_VISION_ENABLED || panel !== 'camera' || (f.key !== 'checkScramble' && f.key !== 'reconstruct')).map((f) => (
+      {fields.filter((f) => LOCAL_VISION_ENABLED || panel !== 'camera' || f.key !== 'checkScramble').map((f) => (
         <div key={f.key} className={`po-field po-${f.kind}`}>
           {f.kind === 'toggle' && (
             <>

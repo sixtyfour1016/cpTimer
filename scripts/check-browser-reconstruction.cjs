@@ -1,9 +1,8 @@
 const {spawn}=require('node:child_process');
 const fs=require('node:fs');const path=require('node:path');
-// Set the fixture and checkpoints outside the public site. Missing assets fail the check.
+// Set the independent fixture outside the public site. Missing assets fail the check.
 const fixture = process.env.CPTIMER_RECON_FIXTURE;
-const modelRoot = process.env.CPTIMER_RECON_MODELS;
-if (!fixture || !modelRoot) throw new Error('Set CPTIMER_RECON_FIXTURE (fixture JSON) and CPTIMER_RECON_MODELS (model directory).');
+if (!fixture) throw new Error('Set CPTIMER_RECON_FIXTURE (fixture JSON).');
 const {chromium}=require(process.env.CPTIMER_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(process.argv[2] ?? 'packages/app/dist');
 const base = 'http://127.0.0.1:38819';
@@ -12,13 +11,23 @@ const clip = path.resolve(path.dirname(fixture),reference.clip);
 const {createHash}=require('node:crypto');
 const digest=createHash('sha256').update(fs.readFileSync(clip)).digest('hex');
 if(digest!==reference.sha256)throw Error('Clip does not match the reference digest.');
+const models = [
+ {url:'https://raw.githubusercontent.com/joongpa/magic-stew/c8f7f96a48b81e22f2e16a1b5c8764f6a132ce7f/docs/models/cube-bbox-640.eb8735b0c9b90b6e.onnx',name:'cube-bbox-640.onnx',bytes:11007731,sha256:'eb8735b0c9b90b6eb2c8612681ad005bbdcc003b0f8c2a2f35d632e7eef17382'},
+ {url:'https://raw.githubusercontent.com/joongpa/magic-stew/c8f7f96a48b81e22f2e16a1b5c8764f6a132ce7f/docs/models/cube-pose-256.98f290d60302d185.onnx',name:'cube-pose-256.onnx',bytes:85013015,sha256:'98f290d60302d1855a38297072f2220569c73da6647f1b0b6540470a44e3a60b'},
+];
+const allowedModels = new Map(models.map(m=>[m.url,m]));
+const modelResponses = new Map(models.map(m=>[m.url,{responses:0,verified:0,errors:[]} ]));
+const modelChecks = [];
 const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','--directory',root],{stdio:'ignore'});
 (async()=>{let browser;try{
  for(let i=0;i<25;i++){try{if((await fetch(base)).ok)break}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch({executablePath:process.env.CPTIMER_CHROMIUM,headless:false,args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--ozone-platform=x11','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-background-networking']});
  const context=await browser.newContext({serviceWorkers:'block'});const violations=[];
- await context.route('**/*',async r=>{const req=r.request();const url=req.url();if(req.method()!=='GET'||!url.startsWith(base+'/')){violations.push(req.method()+' '+url);return r.abort()}if(url===base+'/fixture.mp4')return r.fulfill({path:clip,contentType:'video/mp4'});return r.continue();});
+ await context.route('**/*',async r=>{const req=r.request();const url=req.url();if(req.method()!=='GET'){violations.push(req.method()+' '+url);return r.abort()}if(url.startsWith(base+'/')){if(url===base+'/fixture.mp4')return r.fulfill({path:clip,contentType:'video/mp4'});return r.continue()}if(allowedModels.has(url))return r.continue();violations.push(req.method()+' '+url);return r.abort();});
  const p=await context.newPage();
+ const cdp=await context.newCDPSession(p);
+ await cdp.send('Network.enable',{maxTotalBufferSize:256*1024*1024,maxResourceBufferSize:128*1024*1024});
+ p.on('response',r=>{const record=modelResponses.get(r.url());if(!record)return;record.responses++;modelChecks.push((async()=>{try{if(r.fromServiceWorker())throw Error('model response came from a service worker');if(r.status()!==200)throw Error('HTTP '+r.status());const body=await r.body();const model=allowedModels.get(r.url());if(body.length!==model.bytes)throw Error('length '+body.length+', expected '+model.bytes);const actual=createHash('sha256').update(body).digest('hex');if(actual!==model.sha256)throw Error('SHA-256 mismatch');record.verified++;console.log('verified live model GET',model.name,body.length,actual)}catch(e){record.errors.push(String(e))}})())});
  p.on('console',m=>{if(['error','warning'].includes(m.type()) || m.text().includes('Browser reconstruction:')) console.log(m.text().slice(0,700));});
  p.on('pageerror',err=>console.log('pageerror',String(err)));
  await p.goto(base);await p.locator('header.topbar .topbar-controls').waitFor({state:'visible'});
@@ -40,19 +49,21 @@ const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','-
  await p.reload();await p.getByRole('region',{name:'Solves',exact:true}).locator('tbody tr').first().click();
  const button=p.getByRole('button',{name:'Reconstruct from video',exact:true});
  try{await button.waitFor({state:'visible',timeout:8000});}catch(e){console.log('page',p.url(),(await p.locator('body').innerText()).slice(-4000));throw e}
- const input=p.getByLabel('Local reconstruction models');
- await input.setInputFiles(['cube-bbox-640.onnx','cube-pose-256.onnx'].map(x=>path.join(modelRoot,x)));
+ await button.click();
  const status=p.getByText(/^(Done:|Couldn't reconstruct:)/);
- await status.waitFor({state:'visible',timeout:180000});
+ await status.waitFor({state:'visible',timeout:300000});
  const message=await status.textContent();console.log('result',message);
  if(!message.startsWith('Done:'))throw Error(message);
+ await Promise.all(modelChecks);
+ for(const model of models){const record=modelResponses.get(model.url);if(!record.verified)throw Error('No live, checksum-verified HTTP 200 download observed for '+model.name+'. Responses: '+record.responses+'; errors: '+record.errors.join('; '));}
  if(violations.length)throw Error('Unexpected network requests: '+violations.join(', '));
  await p.reload();await p.getByRole('region',{name:'Solve analysis'}).waitFor({state:'visible'});
  const actual=await p.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('cube-timer');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const row=await new Promise((res,rej)=>{const r=db.transaction('solves').objectStore('solves').get('release-smoke');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});db.close();return row;});
 
  if(actual.reconstruction?.source!=='video'||!actual.cameraPoses?.length)throw Error('Move or tilt data missing after reload.');
  console.log('saved moves',actual.reconstruction.moves.length,'poses',actual.cameraPoses.length);
- const moves=actual.reconstruction.moves.map(m=>m.move);
+ // Retain family case: lowercase is wide turns, uppercase M/E/S are slices, and suffixes preserve turn amount.
+ const moves=actual.reconstruction.moves.map(({move:{family,amount}})=>`${family}${amount===2?'2':amount===-1?"'":''}`);
  const expected=[...reference.inspection_moves,...reference.move_sequence];
  const { puzzles }=await import('cubing/puzzles');
  const cube=await puzzles['3x3x3'].kpuzzle();

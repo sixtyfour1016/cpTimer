@@ -13,7 +13,7 @@ Open the URL printed by Vite. Solves, settings, and recordings are stored in you
 
 ## Solve reconstruction
 
-Record a solve in cpTimer or run the [standalone reconstructor](https://github.com/sixtyfour1016/cube-solve-reconstruction) separately and import its JSON into the recorded solve. cpTimer checks the scramble and replays the moves before attaching the reconstruction. Automatic video inference is not part of the static build. The static build does not include model weights or the phone-camera signalling service.
+Reconstruct a recorded 3×3 solve from its solve dialog. Inference runs locally in the browser using WebGPU; each reconstruction attempt downloads the two pinned stock checkpoints directly from their original public GitHub URLs and verifies each exact byte length and SHA-256 before use. cpTimer does not bundle, proxy, or rehost model weights, and solve footage stays in the browser. Reconstruction needs an internet connection for the model downloads and a browser with WebGPU. You can also run the [standalone reconstructor](https://github.com/sixtyfour1016/cube-solve-reconstruction) separately and import its JSON.
 
 ## License
 

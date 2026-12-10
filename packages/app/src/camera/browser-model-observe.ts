@@ -2,21 +2,7 @@ import { ALL_FORMATS, BlobSource, VideoSampleSink, Input } from 'mediabunny';
 import type { FrameObservation } from '@cube/contracts';
 import { ModelObservationTracker, MODEL_CROP_SIDE } from '../../../vision/src/model-observation.js';
 import { readCubeBoxes, readPoseOutput, type Letterbox } from '../../../vision/src/model-tensors.js';
-
-const DEVICE_MODELS = {
-  'cube-bbox-640.onnx': 'eb8735b0c9b90b6eb2c8612681ad005bbdcc003b0f8c2a2f35d632e7eef17382',
-  'cube-pose-256.onnx': '98f290d60302d1855a38297072f2220569c73da6647f1b0b6540470a44e3a60b',
-} as const;
-export const BROWSER_MODEL_FILES = Object.keys(DEVICE_MODELS);
-
-async function modelBytes(file: File | undefined, name: keyof typeof DEVICE_MODELS) {
-  if (!file) throw new Error(`Choose both local ONNX files; ${name} is missing.`);
-  if (file.size > 100 * 1024 * 1024) throw new Error(`${name} is larger than expected.`);
-  const data = await file.arrayBuffer();
-  const hash=Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256',data)),x=>x.toString(16).padStart(2,'0')).join('');
-  if(hash!==DEVICE_MODELS[name])throw new Error(`${name} does not match the supported model checkpoint.`);
-  return new Uint8Array(data);
-}
+import { downloadStockModels } from './model-download.js';
 
 function letterbox(source:CanvasImageSource, left:number, top:number, width:number, height:number, target:OffscreenCanvas){
   const scale=Math.min(target.width/width,target.height/height);
@@ -29,12 +15,13 @@ function letterbox(source:CanvasImageSource, left:number, top:number, width:numb
 }
 
 export async function observeBrowserVideo(
-  blob: Blob, files: readonly File[], startMs: number, stopMs: number, progress: (fraction:number)=>void,
+  blob: Blob, startMs: number, stopMs: number,
+  progress: (modelName: string, fraction: number, attempt: number) => void,
+  videoProgress: (fraction: number) => void,
 ): Promise<FrameObservation[]> {
   if (!(await navigator.gpu?.requestAdapter())) throw new Error('WebGPU is unavailable in this browser.');
   if (![startMs,stopMs].every(Number.isFinite) || startMs<0 || stopMs<=startMs) throw new Error('Invalid solve video time range.');
-  const [boxBytes,poseBytes]=await Promise.all(Object.keys(DEVICE_MODELS).map(
-    name=>modelBytes(files.find(file=>file.name===name),name as keyof typeof DEVICE_MODELS)));
+  const [boxBytes,poseBytes]=await downloadStockModels(progress);
   // Keep the JS loader paired with its matching WASM binaries. Bundling its
   // Emscripten worker through Vite changes how it resolves the runtime ABI.
   const runtimeRoot = new URL(import.meta.env.BASE_URL + 'vendor/ort/', location.origin).href;
@@ -144,7 +131,7 @@ export async function observeBrowserVideo(
           cropTransform:[x,y,q.transform.scale,q.transform.x,q.transform.y] });
         const cameraObservation = {...observation,cubeBox:{x:l/width,y:t/height,w:(r-l)/width,h:(b-t)/height}};
         result.push(cameraObservation);
-        progress(Math.min(1,Math.max(0,(tMs-startMs)/(stopMs-startMs))));
+        videoProgress(Math.min(1,Math.max(0,(tMs-startMs)/(stopMs-startMs))));
       }
       console.info('Browser reconstruction: model reads', {detected, pointCount, landmarkCount, peakBox, peakPose});
       if(!result.length)throw new Error('No decodable frames in the solve window.');

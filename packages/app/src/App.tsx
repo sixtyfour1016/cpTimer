@@ -310,7 +310,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
   const camera = useCamera(features.camera && cameraActive && cameraBlocked === null, settings.cameraId);
   const recorder = useSolveRecorder(camera.stream);
   const videoRecon = useVideoReconstruct();
-  const reconstructApplies = LOCAL_VISION_ENABLED && event === '333' && settings.inputMode === 'timer';
+  const reconstructApplies = event === '333' && settings.inputMode === 'timer';
   const reconstructOn = reconstructApplies && settings.videoReconstruct !== false;
 
   const onFinish = useCallback(
@@ -1145,9 +1145,9 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
           if (opened) deleteSolve(opened);
           setOpenId(null);
         }}
-        onReconstruct={opened && event === '333' && opened.scramble ? (files) => videoRecon.enqueue(opened.id, opened.scramble, files) : null}
+        onReconstruct={opened && event === '333' && opened.scramble ? () => videoRecon.enqueue(opened.id, opened.scramble) : null}
         reconstructNote={opened && videoRecon.status.stage !== 'idle' && videoRecon.status.solveId === opened.id ? reconstructNote(videoRecon.status) : null}
-        reconstructBusy={videoRecon.status.stage === 'reading' || videoRecon.status.stage === 'decoding'}
+        reconstructBusy={videoRecon.status.stage === 'reading' || videoRecon.status.stage === 'downloading' || videoRecon.status.stage === 'decoding'}
         onPrevious={openSolve > 0 ? () => setOpenSolve(openSolve - 1) : null}
         onNext={openSolve >= 0 && openSolve < solves.length - 1 ? () => setOpenSolve(openSolve + 1) : null}
         stepAverages={sessionSteps}
