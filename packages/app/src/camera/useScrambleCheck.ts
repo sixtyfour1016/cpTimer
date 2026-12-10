@@ -83,8 +83,10 @@ export function useScrambleCheck(stream: MediaStream | null, scramble: string | 
             lastTurn = -Infinity;
           }
           if (!observer) {
-            observer = await createBrowserLiveObserver((name, fraction, attempt) => {
-              if (!stopped) setView((v) => ({ ...v, note: `Downloading ${name} (${attempt}/3) ${Math.round(fraction * 100)}%` }));
+            observer = await createBrowserLiveObserver((name, fraction, attempt, source) => {
+              if (!stopped) setView((v) => ({ ...v, note: source === 'cache'
+                ? `Loading verified ${name}…`
+                : `Downloading ${name} (${attempt}/3) ${Math.round(fraction * 100)}%` }));
             });
             if (stopped) { await observer.close(); return; }
           }

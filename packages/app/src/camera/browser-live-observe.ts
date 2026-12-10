@@ -1,35 +1,21 @@
 import type { FrameObservation } from '@cube/contracts';
 import { ModelObservationTracker, MODEL_CROP_SIDE } from '../../../vision/src/model-observation.js';
-import { readCubeBoxes, readPoseOutput, type Letterbox } from '../../../vision/src/model-tensors.js';
+import { letterboxRgba, paddedCropLetterboxRgba } from '../../../vision/src/model-image.js';
+import { readCubeBoxes, readPoseOutput } from '../../../vision/src/model-tensors.js';
 import { loadBrowserModelSessions } from './browser-model-observe.js';
 
 const DETECTOR_SIDE = 640;
 const POSE_SIDE = 256;
 type Box = { rect: [number, number, number, number]; score: number };
 
-function letterbox(source: CanvasImageSource, left: number, top: number, width: number, height: number, target: OffscreenCanvas) {
-  const scale = Math.min(target.width / width, target.height / height);
-  const w = Math.max(1, Math.round(width * scale));
-  const h = Math.max(1, Math.round(height * scale));
-  const x = Math.floor((target.width - w) / 2);
-  const y = Math.floor((target.height - h) / 2);
-  const ctx = target.getContext('2d', { willReadFrequently: true })!;
-  ctx.fillStyle = '#727272';
-  ctx.fillRect(0, 0, target.width, target.height);
-  ctx.drawImage(source, left, top, width, height, x, y, w, h);
-  return { transform: { scale, x, y, width, height } satisfies Letterbox, pixels: ctx.getImageData(0, 0, target.width, target.height).data };
-}
-
 /** Live camera frames use the same pinned browser models, detector and temporal pose fitter as reconstruction. */
 export async function createBrowserLiveObserver(
-  progress: (name: string, fraction: number, attempt: number) => void = () => {},
+  progress: (name: string, fraction: number, attempt: number, source: 'network' | 'cache') => void = () => {},
 ): Promise<{ observe: (frame: ImageBitmap, tMs: number) => Promise<FrameObservation>; close: () => Promise<void> }> {
   const models = await loadBrowserModelSessions(progress);
   const { ort, box: detector, pose } = models;
   const tracker = new ModelObservationTracker();
-  const det = new OffscreenCanvas(DETECTOR_SIDE, DETECTOR_SIDE);
-  const read = new OffscreenCanvas(POSE_SIDE, POSE_SIDE);
-  const fit = new OffscreenCanvas(MODEL_CROP_SIDE, MODEL_CROP_SIDE);
+  const raw = new OffscreenCanvas(1, 1);
   let frameIndex = 0;
   let previous: { rect: [number, number, number, number]; energy: number } | undefined;
   let previousPixels: Uint8ClampedArray | undefined;
@@ -60,7 +46,11 @@ export async function createBrowserLiveObserver(
       const width = source.width;
       const height = source.height;
       if (width < 16 || height < 16) throw new Error('The camera has not produced a usable frame yet.');
-      const d = letterbox(source, 0, 0, width, height, det);
+      if (raw.width !== width || raw.height !== height) { raw.width = width; raw.height = height; }
+      const context = raw.getContext('2d', { willReadFrequently: true })!;
+      context.drawImage(source, 0, 0, width, height);
+      const image = { width, height, data: context.getImageData(0, 0, width, height).data };
+      const d = letterboxRgba(image, DETECTOR_SIDE);
       const boxes = await run(detector, d.pixels, DETECTOR_SIDE, (data, dims) => readCubeBoxes(data, dims, d.transform));
       const before = previousPixels;
       const prior = previous;
@@ -93,14 +83,8 @@ export async function createBrowserLiveObserver(
       if (prior && !chosen.linked) tracker.reset();
       previous = { rect: chosen.rect, energy: chosen.energy };
       const [l, t, r, b] = chosen.rect;
-      const dx = Math.round((r - l) * 0.26);
-      const dy = Math.round((b - t) * 0.26);
-      const x = Math.max(0, l - dx);
-      const y = Math.max(0, t - dy);
-      const cw = Math.min(width, r + dx) - x;
-      const ch = Math.min(height, b + dy) - y;
-      const z = letterbox(source, x, y, cw, ch, read);
-      const q = letterbox(source, x, y, cw, ch, fit);
+      const z = paddedCropLetterboxRgba(image, chosen.rect, POSE_SIDE);
+      const q = paddedCropLetterboxRgba(image, chosen.rect, MODEL_CROP_SIDE);
       const { points, landmarks } = await run(pose, z.pixels, POSE_SIDE, (data, dims) => readPoseOutput(data, dims, z.transform));
       const position = <T extends { x: number; y: number }>(p: T): T => ({ ...p, x: p.x * q.transform.scale + q.transform.x, y: p.y * q.transform.scale + q.transform.y });
       const processed = tracker.process({
@@ -110,7 +94,7 @@ export async function createBrowserLiveObserver(
         points: points.map(position),
         landmarks: landmarks.map(position),
         rgba: q.pixels,
-        cropTransform: [x, y, q.transform.scale, q.transform.x, q.transform.y],
+        cropTransform: [...q.origin, q.transform.scale, q.transform.x, q.transform.y],
       });
       const cameraObservation = processed.observation as FrameObservation & { cubeBox?: { x: number; y: number; w: number; h: number } };
       cameraObservation.cubeBox = { x: l / width, y: t / height, w: (r - l) / width, h: (b - t) / height };
