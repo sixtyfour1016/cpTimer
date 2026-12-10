@@ -7,7 +7,10 @@ const {chromium}=require(process.env.CPTIMER_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(process.argv[2] ?? 'packages/app/dist');
 const port=process.env.CPTIMER_TEST_PORT||'38819';
 if(!/^\d{4,5}$/.test(port))throw Error('Invalid test port.');
-const base = 'http://127.0.0.1:'+port;
+// A hosted check still feeds its fixture via browser interception, never to Pages.
+const hosted=process.env.CPTIMER_TEST_HOST;
+if(hosted && hosted !== 'https://staging.cptimer.pages.dev')throw Error('Hosted smoke is staging-only.');
+const base = hosted || 'http://127.0.0.1:'+port;
 const reference = JSON.parse(fs.readFileSync(fixture));
 const oraclePath = process.env.CPTIMER_CLI_ORACLE;
 if (!oraclePath) throw Error('Set CPTIMER_CLI_ORACLE to the pinned standalone CLI result for this fixture.');
@@ -32,7 +35,7 @@ if (JSON.stringify(oracle.modelHashes) !== JSON.stringify(models.map(m=>m.sha256
  throw Error('CLI oracle model hashes differ from browser model pins.');
 const allowedModels = new Map(models.map(m=>[m.url,m]));
 const modelResponses = new Map(models.map(m=>[m.url,{responses:0,verified:0,errors:[]} ]));
-const server=spawn('python3',['-m','http.server',port,'--bind','127.0.0.1','--directory',root],{stdio:'ignore'});
+const server=hosted ? null : spawn('python3',['-m','http.server',port,'--bind','127.0.0.1','--directory',root],{stdio:'ignore'});
 (async()=>{let browser;try{
  for(let i=0;i<25;i++){try{if((await fetch(base)).ok)break}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch({executablePath:process.env.CPTIMER_CHROMIUM,headless:false,args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--ozone-platform=x11','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-background-networking']});
@@ -44,6 +47,10 @@ const server=spawn('python3',['-m','http.server',port,'--bind','127.0.0.1','--di
  const pageErrors=[];
  p.on('pageerror',err=>{pageErrors.push(String(err));console.log('pageerror',String(err));});
  await p.goto(base);await p.locator('header.topbar .topbar-controls').waitFor({state:'visible'});
+ if(hosted){
+   const localJs=fs.readFileSync(path.join(root,'index.html'),'utf8').match(/src="(\/assets\/index-[^"]+\.js)"/)?.[1];
+   if(!localJs||!(await p.locator('script[src="'+localJs+'"]').count()))throw Error('Staging did not serve the tested build.');
+ }
  const adapter=await p.evaluate(async()=>{const a=await navigator.gpu?.requestAdapter();return a && !a.info.isFallbackAdapter && a.info.vendor});
  if(!adapter)throw Error('Hardware WebGPU unavailable');console.log('adapter',adapter);
  await p.evaluate(async ({scramble,markers,cuberPov})=>{
@@ -137,5 +144,5 @@ const server=spawn('python3',['-m','http.server',port,'--bind','127.0.0.1','--di
   browserSolved,cliExact:nativeExact,browserExact,sameStatePath:browserSolved?equal(found,native):null,
   cliTransitions:native.length,browserTransitions:browserSolved?found.length:null}));
  console.log('Verified no regression against the CLI on this fixture, with pinned model caching and no uploads.');
- }finally{await browser?.close();server.kill();}
+ }finally{await browser?.close();server?.kill();}
 })().catch(e=>{console.error(e);process.exitCode=1});
