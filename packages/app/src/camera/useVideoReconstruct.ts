@@ -9,7 +9,7 @@ import type { Penalty } from '@cube/timer';
 import { db, loadSettings } from '../data/db.js';
 import type { OrientationColour } from '../data/settings.js';
 import type { DecodeReply, DecodeRequest } from './decode.worker.js';
-import { finishPenaltyPatch } from './finish-penalty.js';
+import { FINISH_GRACE_MS, finishPenaltyPatch } from './finish-penalty.js';
 import { LOCAL_VISION_ENABLED, ClipJobGone, visionClipStart, visionClipWait, visionHealthy } from './visionClient.js';
 import { cameraBoxTrack } from '../share/follow.js';
 
@@ -24,7 +24,7 @@ export type ReconstructStatus =
   | { stage: 'failed'; solveId: string; reason: string };
 
 /** `jobId`: the local fitter's job for this solve's clip, once sent (it keeps running across page reloads). */
-interface Job { solveId: string; scramble: string; jobId?: string }
+interface Job { solveId: string; scramble: string; jobId?: string; modelFiles?: readonly File[] }
 
 /** Reconstructions not finished yet, kept across page reloads (per browser; the work itself is on the server). */
 const SAVED_KEY = 'cube-timer:reconstruct-queue';
@@ -51,7 +51,7 @@ export interface VideoReconstruct {
   status: ReconstructStatus;
   /** Solves waiting their turn (not the one being worked on). */
   queued: readonly string[];
-  enqueue: (solveId: string, scramble: string) => void;
+  enqueue: (solveId: string, scramble: string, modelFiles?: readonly File[]) => void;
   report: (solveId: string, reason: string) => void;
 }
 
@@ -61,7 +61,7 @@ export function useVideoReconstruct(): VideoReconstruct {
   const queue = useRef<Job[]>([]);
   const current = useRef<Job | null>(null);
   const persist = useCallback(() => {
-    save([...(current.current ? [current.current] : []), ...queue.current]);
+    save([...(current.current ? [current.current] : []), ...queue.current].filter((job) => !job.modelFiles));
     setQueued(queue.current.map((j) => j.solveId));
   }, []);
   const busy = useRef(false);
@@ -83,16 +83,21 @@ export function useVideoReconstruct(): VideoReconstruct {
       try {
         const video = await db.videos.get(job.solveId);
         if (!video) throw new Error('no video saved for this solve');
-        if (!(await visionHealthy())) throw new Error('cpTimer model service not ready (check ONNX weights, Python dependencies, and FFmpeg)');
         const { startMs, stopMs } = video.markers;
         setStatus({ stage: 'reading', solveId: job.solveId, fraction: 0, queued });
         const onProgress = (fraction: number) => alive.current && setStatus({ stage: 'reading', solveId: job.solveId, fraction, queued });
         let observations: FrameObservation[] | null = null;
-        if (job.jobId) {
+        if (job.modelFiles) {
+          const { observeBrowserVideo } = await import('./browser-model-observe.js');
+          observations = await observeBrowserVideo(video.blob, job.modelFiles, Math.max(0, startMs - 350), Math.min(video.markers.durationMs, stopMs + FINISH_GRACE_MS), onProgress);
+          console.info('Browser reconstruction: fitted frames', observations.filter((o) => o.cubeFound).length, 'of', observations.length);
+        } else if (job.jobId) {
           // Picked up after a page reload: the server kept fitting meanwhile.
           try { observations = await visionClipWait(job.jobId, onProgress); } catch (err) { if (!(err instanceof ClipJobGone)) throw err; }
         }
         if (!observations) {
+          if (!LOCAL_VISION_ENABLED) throw new Error('Choose the two ONNX model files to reconstruct on this device.');
+          if (!(await visionHealthy())) throw new Error('cpTimer model service is not ready.');
           console.info('reconstruct: sending clip', job.solveId, video.blob.size, 'bytes', video.markers);
           job.jobId = await visionClipStart(video.blob, { startMs, stopMs, scramble: job.scramble, solveId: job.solveId });
           persist();
@@ -106,6 +111,7 @@ export function useVideoReconstruct(): VideoReconstruct {
         const orientation = orient && { top: FACE_OF[orient.top], front: FACE_OF[orient.front] };
         const reply = await decodeInWorker({ observations, scramble: job.scramble, startMs, stopMs, ownAlgs, orientation, cuberPov, povTransform: povTransform ?? undefined });
         if (!reply.ok) throw new Error(reply.error);
+        if (job.modelFiles && !reply.solved) throw new Error('The reconstruction did not replay to a solved cube. No result was saved.');
         const confidence = reply.solved ? 0.9 : 0.6;
         const moves: TimedMove[] = reply.moves.map((m) => {
           // Inspection rotations end before the start (that is what marks them as inspection); others are instant.
@@ -143,10 +149,10 @@ export function useVideoReconstruct(): VideoReconstruct {
     void pump();
   }, [persist, pump]);
 
-  const enqueue = useCallback((solveId: string, scramble: string) => {
-    if (!LOCAL_VISION_ENABLED) return;
+  const enqueue = useCallback((solveId: string, scramble: string, modelFiles?: readonly File[]) => {
+    if (!modelFiles && !LOCAL_VISION_ENABLED) return;
     if (current.current?.solveId === solveId || queue.current.some((j) => j.solveId === solveId)) return;
-    queue.current.push({ solveId, scramble });
+    queue.current.push({ solveId, scramble, modelFiles });
     persist();
     void pump();
   }, [persist, pump]);

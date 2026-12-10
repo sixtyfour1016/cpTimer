@@ -1145,7 +1145,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
           if (opened) deleteSolve(opened);
           setOpenId(null);
         }}
-        onReconstruct={LOCAL_VISION_ENABLED && opened && event === '333' && opened.scramble ? () => videoRecon.enqueue(opened.id, opened.scramble) : null}
+        onReconstruct={opened && event === '333' && opened.scramble ? (files) => videoRecon.enqueue(opened.id, opened.scramble, files) : null}
         reconstructNote={opened && videoRecon.status.stage !== 'idle' && videoRecon.status.solveId === opened.id ? reconstructNote(videoRecon.status) : null}
         reconstructBusy={videoRecon.status.stage === 'reading' || videoRecon.status.stage === 'decoding'}
         onPrevious={openSolve > 0 ? () => setOpenSolve(openSolve - 1) : null}
