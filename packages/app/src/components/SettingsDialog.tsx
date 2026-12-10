@@ -13,7 +13,6 @@ import { componentsOf, contentsLabel, isGlobal } from '../theme/globalTheme.js';
 import { DEFAULT_SOUNDS, SOUND_EVENTS, SOUND_EVENT_LABELS, SOUND_THEMES, normaliseSounds, playSound, type SoundSettings } from '../sound/sounds.js';
 import { Icon, Modal } from './Modal.js';
 import { Select } from './Select.js';
-import { LOCAL_VISION_ENABLED, visionHealthy } from '../camera/visionClient.js';
 import { CubeAppearanceEditor } from './CubeAppearanceEditor.js';
 import { WallpaperEditor } from './WallpaperEditor.js';
 import { normaliseWallpaper } from '../wallpaper/model.js';
@@ -459,8 +458,7 @@ export function SettingsDialog({ open, tab, onTab, onClose, settings, onChange, 
             <>
               {tabTitle('vision')}
               <p className="muted tab-intro">
-                Automatic video reconstruction runs in this browser with WebGPU. Its two pinned model checkpoints download directly from their original public source when needed and are cached on this device after verification; solve footage stays here.
-                {LOCAL_VISION_ENABLED && <> Live scramble checking and POV calibration use the optional local cpTimer model service. <VisionServerState /></>}
+                Video reconstruction, live scramble checking and POV calibration run in this browser with WebGPU. Pinned model checkpoints download directly from their source when needed, are cached on this device after verification, and camera frames and solve footage stay here.
               </p>
               <Row label="Camera panel" hint="These are also available by right-clicking the Camera panel and choosing Configure.">
                 {panelForm('camera')}
@@ -707,16 +705,4 @@ function VideoStorageRow() {
       </button>
     </Row>
   );
-}
-
-/** Whether the local cpTimer model service answers, checked when the Vision tab opens. */
-function VisionServerState() {
-  const [up, setUp] = useState<boolean | null>(null);
-  useEffect(() => {
-    let live = true;
-    void visionHealthy().then((ok) => live && setUp(ok));
-    return () => { live = false; };
-  }, []);
-  if (up === null) return <span>Checking the local model service…</span>;
-  return up ? <span className="vision-up">The local model service is ready.</span> : <span className="vision-down">The local model service or its dependencies are not ready.</span>;
 }

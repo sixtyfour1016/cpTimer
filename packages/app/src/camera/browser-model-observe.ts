@@ -14,13 +14,10 @@ function letterbox(source:CanvasImageSource, left:number, top:number, width:numb
   return {transform:{scale,x,y,width,height} satisfies Letterbox, pixels:ctx.getImageData(0,0,target.width,target.height).data};
 }
 
-export async function observeBrowserVideo(
-  blob: Blob, startMs: number, stopMs: number,
-  progress: (modelName: string, fraction: number, attempt: number, source: 'network' | 'cache') => void,
-  videoProgress: (fraction: number) => void,
-): Promise<FrameObservation[]> {
+export async function loadBrowserModelSessions(
+  progress: (name: string, fraction: number, attempt: number, source: 'network' | 'cache') => void,
+) {
   if (!(await navigator.gpu?.requestAdapter())) throw new Error('WebGPU is unavailable in this browser.');
-  if (![startMs,stopMs].every(Number.isFinite) || startMs<0 || stopMs<=startMs) throw new Error('Invalid solve video time range.');
   const [boxBytes,poseBytes]=await downloadStockModels(progress);
   // Keep the JS loader paired with its matching WASM binaries. Bundling its
   // Emscripten worker through Vite changes how it resolves the runtime ABI.
@@ -30,10 +27,26 @@ export async function observeBrowserVideo(
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = runtimeRoot;
   const box=await ort.InferenceSession.create(boxBytes!,{executionProviders:['webgpu']});
+  try {
+    const pose=await ort.InferenceSession.create(poseBytes!,{executionProviders:['webgpu']});
+    return {ort,box,pose,release:async()=>{try{await pose.release();}finally{await box.release();}}};
+  } catch(error) {
+    await box.release();
+    throw error;
+  }
+}
+
+export async function observeBrowserVideo(
+  blob: Blob, startMs: number, stopMs: number,
+  progress: (modelName: string, fraction: number, attempt: number, source: 'network' | 'cache') => void,
+  videoProgress: (fraction: number) => void,
+): Promise<FrameObservation[]> {
+  if (![startMs,stopMs].every(Number.isFinite) || startMs<0 || stopMs<=startMs) throw new Error('Invalid solve video time range.');
+  const models=await loadBrowserModelSessions(progress);
+  const {ort,box,pose}=models;
   let input: Input | undefined;
   try {
     input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
-    const pose=await ort.InferenceSession.create(poseBytes!,{executionProviders:['webgpu']});
     try{
       const track=await input.getPrimaryVideoTrack();
       if(!track||!await track.canDecode())throw new Error('This browser cannot decode the recorded video.');
@@ -137,6 +150,6 @@ export async function observeBrowserVideo(
       console.info('Browser reconstruction: model reads', {detected, pointCount, landmarkCount, peakBox, peakPose});
       if(!result.length)throw new Error('No decodable frames in the solve window.');
       return result;
-    }finally{await pose.release();}
-  }finally{try{input?.dispose();}finally{await box.release();}}
+    }finally{input?.dispose();}
+  }finally{await models.release();}
 }

@@ -5,7 +5,7 @@ import type { Camera } from './useCamera.js';
 import { ScrambleCheck } from './ScrambleCheck.js';
 import type { ScrambleCheckView } from './useScrambleCheck.js';
 import type { ReconstructStatus } from './useVideoReconstruct.js';
-import { frameCube, nextFollowBox, type LiveCubeBox } from './framing.js';
+import { frameCube, nextFollowBox, overlayCube, type LiveCubeBox } from './framing.js';
 import type { usePhoneCamera } from './usePhoneCamera.js';
 
 interface Props {
@@ -19,6 +19,7 @@ interface Props {
   onDevice: (id: string | null) => void;
   calibration?: { ready: boolean; open: () => void };
   check?: ScrambleCheckView | null;
+  followStatus?: ScrambleCheckView | null;
   reconstruct?: ReconstructStatus | null;
   followCube?: boolean;
   box?: LiveCubeBox;
@@ -39,11 +40,12 @@ function reconstructLine(s: ReconstructStatus): string | null {
   }
 }
 
-export function CameraPanel({ camera, active, recording, deviceId, blockedReason, onActive, onDevice, check, reconstruct, calibration, followCube, box, phone, canSwitchSource }: Props) {
+export function CameraPanel({ camera, active, recording, deviceId, blockedReason, onActive, onDevice, check, followStatus, reconstruct, calibration, followCube, box, phone, canSwitchSource }: Props) {
   const reconLine = reconstruct ? reconstructLine(reconstruct) : null;
   const pairing = phone.pairing;
   const usingPhone = pairing.state !== 'idle' && pairing.state !== 'error';
   const video = useRef<HTMLVideoElement>(null);
+  const overlay = useRef<HTMLDivElement>(null);
   const heldBox = useRef<LiveCubeBox>(undefined);
   useEffect(() => {
     heldBox.current = undefined;
@@ -57,6 +59,13 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
     const update = () => {
       const crop = frameCube(heldBox.current, el.videoWidth, el.videoHeight, area.clientWidth, area.clientHeight);
       el.style.transform = `translate(${crop.x}px, ${crop.y}px) scale(${-crop.zoom}, ${crop.zoom})`;
+      const bounds = overlayCube(followCube ? heldBox.current : undefined, el.videoWidth, el.videoHeight, area.clientWidth, area.clientHeight);
+      if (overlay.current) {
+        overlay.current.hidden = !bounds;
+        if (bounds) Object.assign(overlay.current.style, {
+          left: `${bounds.left}px`, top: `${bounds.top}px`, width: `${bounds.width}px`, height: `${bounds.height}px`,
+        });
+      }
     };
     update();
 
@@ -69,7 +78,7 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
   return (
     <div className="camera-panel">
       {camera.stream ? (
-        <div className="camera-viewport"><video ref={video} className="camera-live" autoPlay muted playsInline aria-label="Camera preview" /></div>
+        <div className="camera-viewport"><video ref={video} className="camera-live" autoPlay muted playsInline aria-label="Camera preview" /><div ref={overlay} className="camera-follow-overlay" aria-hidden="true" hidden /></div>
       ) : (
         <div className="camera-off">
           <p className="muted">
@@ -90,6 +99,7 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
       )}
       {pairing.state === 'error' && <p className="camera-pairing" role="status">{pairing.error}</p>}
       {check && camera.stream && <ScrambleCheck view={check} calibration={recording ? undefined : calibration} />}
+      {!check && followCube && followStatus?.status === 'no-server' && <p className="camera-recon bad" role="status">Cube following unavailable: {followStatus.note || 'Check WebGPU support and retry.'}</p>}
       {reconLine && (
         <p className={`camera-recon${reconstruct?.stage === 'failed' ? ' bad' : ''}`} role="status" aria-live="polite">
           {reconLine}

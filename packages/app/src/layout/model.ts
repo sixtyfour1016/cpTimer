@@ -34,11 +34,12 @@ export const MVP_PANEL_IDS = ['timer', 'scramble', 'stats', 'times', 'camera'] a
 const SPACER = /^spacer-[1-9]\d{0,3}$/;
 export const isSpacer = (id: string): id is SpacerId => SPACER.test(id);
 
-export const CARD_IDS: readonly FixedPanelId[] = ['camera'];
+export const CARD_IDS: readonly FixedPanelId[] = ['camera', 'preview'];
 
 /** The optional feature (see features.ts) that shows each card panel. */
 export const CARD_FEATURE: Partial<Record<PanelId, FeatureId>> = {
   camera: 'camera',
+  preview: 'preview',
 };
 
 export const PANEL_NAMES: Record<FixedPanelId, string> = {
@@ -235,7 +236,10 @@ export function defaultLayout(visible: readonly PanelId[]): Node | null {
     [sidebar, SIDEBAR_SHARE],
     [main, 1 - SIDEBAR_SHARE],
   ]);
-  return root && tidy(root);
+  if (!root) return null;
+  const base = tidy(root);
+  const fixed = new Set<PanelId>(['scramble', 'timer', 'camera', 'stats', 'times']);
+  return visible.filter((id): id is FixedPanelId => !fixed.has(id) && !isSpacer(id)).reduce((tree, id) => addPanel(tree, id), base);
 }
 
 // ---- docking -------------------------------------------------------------------------

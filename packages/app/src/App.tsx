@@ -1,5 +1,4 @@
 import { DEFAULT_FEATURES } from './features.js';
-import { LOCAL_VISION_ENABLED } from './camera/visionClient.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
 import {
@@ -61,6 +60,7 @@ import { ClockPanel } from './components/ClockPanel.js';
 import { TrainerView } from './trainer/TrainerView.js';
 import { InsightsView } from './insights/InsightsView.js';
 import { CameraPanel } from './camera/CameraPanel.js';
+import { cameraCalibrationFor, effectiveCameraId, withCameraCalibration } from './camera/camera-identity.js';
 import { recordingAction } from './camera/recording.js';
 import { useCamera, useSolveRecorder } from './camera/useCamera.js';
 import { useScrambleCheck } from './camera/useScrambleCheck.js';
@@ -308,6 +308,9 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
         ? 'The camera is off outside the timer.'
         : null;
   const camera = useCamera(features.camera && cameraActive && cameraBlocked === null, settings.cameraId);
+  const cameraPanelOptions = optionsFor('camera', settings.panelOptions);
+  const effectiveDeviceId = effectiveCameraId(camera.stream, settings.cameraId);
+  const activePovCalibration = cameraCalibrationFor(settings, effectiveDeviceId);
   const recorder = useSolveRecorder(camera.stream);
   const videoRecon = useVideoReconstruct();
   const reconstructApplies = event === '333' && settings.inputMode === 'timer';
@@ -319,8 +322,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
       const id = addSolve({
         ...finished.result,
         scramble,
-        povTransform: settings.povCalibration && camera.stream?.getVideoTracks()[0]?.getSettings().deviceId === settings.povCalibration.deviceId
-          ? settings.povCalibration.transform : null,
+        povTransform: activePovCalibration?.transform ?? null,
         ...(finished.inspectionMs !== null && { inspectionMs: Math.round(finished.inspectionMs) }),
       }, true);
       void recorder.finish(id, finished).then((saved) => {
@@ -331,7 +333,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
         else videoRecon.enqueue(id, scramble);
       });
     },
-    [addSolve, queue.scramble, recorder, reconstructOn, videoRecon, camera.stream, settings.povCalibration],
+    [addSolve, queue.scramble, recorder, reconstructOn, videoRecon, camera.stream, activePovCalibration],
   );
 
   const setPenalty = useCallback(
@@ -433,9 +435,12 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
 
   const focused = timer.state.phase !== 'idle' || (cubeMode !== null && cubeSolving);
   // Scramble check: 3x3 only, before the solve (idle or inspecting), with the camera on.
-  const checkApplies = LOCAL_VISION_ENABLED && event === '333' && settings.inputMode === 'timer';
+  const checkApplies = event === '333' && settings.inputMode === 'timer';
   const checkPhase = timer.state.phase === 'idle' || timer.state.phase === 'inspecting';
-  const scrambleCheck = useScrambleCheck(camera.stream, queue.scramble ?? null, checkApplies && Boolean(settings.scrambleCheck) && checkPhase && !calibratingPov);
+  const checkEnabled = checkApplies && Boolean(settings.scrambleCheck) && checkPhase && !calibratingPov;
+  const previewFollowEnabled = features.preview && optionsFor('preview', withLegacyFallbacks(settings.panelOptions, settings)).mode === '3D' && optionsFor('preview', withLegacyFallbacks(settings.panelOptions, settings)).follow;
+  const cameraFollowEnabled = features.camera && cameraPanelOptions.followCube;
+  const scrambleCheck = useScrambleCheck(camera.stream, queue.scramble ?? null, checkEnabled, cameraFollowEnabled || previewFollowEnabled);
 
   // Step averages over the session's solves that have moves, for the solve view.
   const sessionSteps = useMemo(
@@ -1075,7 +1080,9 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
                 camera={camera}
                 phone={{ pairing: { state: 'idle' }, start: () => {}, stop: () => {} }}
                 canSwitchSource={false}
-                followCube={Boolean(optionsFor('camera', settings.panelOptions).followCube)}
+                followCube={cameraPanelOptions.followCube}
+                followStatus={cameraFollowEnabled ? scrambleCheck : null}
+                box={scrambleCheck.box}
                 active={cameraActive}
                 recording={recorder.recording}
                 deviceId={settings.cameraId}
@@ -1083,7 +1090,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
                 onActive={setCameraActive}
                 onDevice={(cameraId) => update({ cameraId })}
                 calibration={event === '333' && timer.state.phase === 'idle' && queue.scramble ? {
-                  ready: Boolean(settings.povCalibration && settings.povCalibration.deviceId === (camera.stream?.getVideoTracks()[0]?.getSettings().deviceId ?? settings.cameraId)),
+                  ready: Boolean(activePovCalibration),
                   open: () => setPovScramble(queue.scramble ?? null),
                 } : undefined}
                 check={checkApplies && settings.scrambleCheck ? scrambleCheck : null}
@@ -1091,7 +1098,8 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
               />
             ),
             preview: features.preview && (
-              <ScramblePreview event={event} scramble={queue.scramble} mode={previewOptions.mode} appearance={settings.cube} />
+              <ScramblePreview event={event} scramble={queue.scramble} mode={previewOptions.mode} appearance={settings.cube}
+                follow={{ pose: scrambleCheck.pose, transform: activePovCalibration?.transform ?? null, enabled: previewFollowEnabled }} />
             ),
             trend: features.chart && <TrendChart options={trendOptions} results={solves} ao5={ao5} ao12={ao12} ao100={ao100} onOpen={setOpenSolve} />,
             histogram: features.histogram && <Histogram options={histogramOptions} results={solves} />,
@@ -1194,8 +1202,8 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
         }}
       />
       <Modal open={calibratingPov} title="Calibrate Cuber POV" className="pov-calibration-dialog" onClose={() => setPovScramble(null)}>
-        {povScramble !== null && <PovCalibration liveStream={camera.stream} scramble={povScramble} settings={settings} onCancel={() => setPovScramble(null)}
-          onSave={(povCalibration) => { update({ povCalibration }); setPovScramble(null); }} />}
+        {povScramble !== null && <PovCalibration liveStream={camera.stream} cameraId={effectiveDeviceId} cameraError={camera.error} scramble={povScramble} settings={settings} onCancel={() => setPovScramble(null)}
+          onSave={(povCalibration) => { update({ povCalibrations: withCameraCalibration(settings.povCalibrations, povCalibration) }); setPovScramble(null); }} />}
       </Modal>
       {askNode}
       <PanelOptionsDialog

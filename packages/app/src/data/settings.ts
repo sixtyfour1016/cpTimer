@@ -41,9 +41,11 @@ export interface Settings {
   cameraId: string | null;
   /** Reusable camera-to-eyes rotation, tied to the actual video input. */
   povCalibration?: { deviceId: string; transform: Orientation; savedAt: number };
-  /** Check the scramble with the local cpTimer model service before 3×3 solves. */
+  /** Per-camera POV profiles. The singular field above is retained for older settings and backups. */
+  povCalibrations?: Record<string, { deviceId: string; transform: Orientation; savedAt: number }>;
+  /** Check the scramble with browser-side WebGPU vision before 3×3 solves. */
   scrambleCheck?: boolean;
-  /** Reconstruct filmed 3×3 solves (every move) after they finish (needs the local cpTimer model service). */
+  /** Reconstruct filmed 3×3 solves (every move) after they finish with browser-side WebGPU vision. */
   videoReconstruct?: boolean;
   /**
    * How the solver holds the cube to start (colour on top, colour in front), for reconstructions; default
