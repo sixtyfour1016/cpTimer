@@ -1,15 +1,15 @@
-import type { RefObject } from "react";
+import { useState } from "react";
+import { ContextMenu, type ContextMenuEntry } from "./ContextMenu.js";
 import type { EventId } from "@cube/timer";
 import type { SessionRow } from "../data/db.js";
 import { EVENTS } from "../events.js";
 import { shortcutLabel } from "../commands.js";
-import type { CubeRow } from "../gear/types.js";
+
 import { Icon, type IconName } from "./Modal.js";
 import { Select } from "./Select.js";
 import "./TopBar.css";
-import type { SelectHandle, SelectOption } from "./Select.js";
+import type { SelectOption } from "./Select.js";
 
-const NONE = "__none";
 
 const EVENT_GROUPS: Record<string, string> = {
   "333": "Cubes",
@@ -41,8 +41,6 @@ function groupRank(g: string): number {
   ].indexOf(g);
 }
 
-export type View = "timer" | "trainer" | "insights" | "store";
-
 /** The scramble type picker: shown on the timer screen only, first in the row as in csTimer. */
 export interface ScrambleTypePicker {
   value: string;
@@ -52,20 +50,16 @@ export interface ScrambleTypePicker {
 }
 
 interface Props {
-  view: View;
-  onView: (v: View) => void;
+
   event: EventId;
   sessions: readonly SessionRow[];
   current: SessionRow;
   onEvent: (event: EventId) => void;
   onSession: (id: string) => void;
   onNewSession: () => void;
-  /** Cubes for the current event, archived ones left out. */
-  cubes: readonly CubeRow[];
-  activeCubeId: string | null;
-  onCube: (id: string | null) => void;
-  onManageCubes: () => void;
-  cubePickerRef: RefObject<SelectHandle | null>;
+  onRenameSession: () => void;
+  onDeleteSession: () => void;
+
   scrambleType?: ScrambleTypePicker;
   /** Show the puzzle, session and cube pickers; off on pages they do nothing for (Insights picks its own event). */
   pickers?: boolean;
@@ -75,80 +69,54 @@ interface Props {
   onAppearance: () => void;
   /** The home page's address, for the logo link. */
   homeHref: string;
+
   /** Whether the layout editor is open; undefined where there is no layout to edit (other views, phones). */
   layoutEditing?: boolean;
   onEditLayout: () => void;
 }
 
-/**
- * The bar across the top, laid out like csTimer: in the top-left corner, as
- * wide as the sidebar below it, csTimer's block of square buttons with the logo
- * across the middle (a single row of icons on phones or without a sidebar):
- * the app's settings above the logo, the other pages below it, and the logo
- * itself back home. Then, centred over the scramble, what you are timing, in
- * csTimer's order: scramble type, puzzle, session, cube.
- */
 export function TopBar({
-  view,
-  onView,
+
   event,
   sessions,
   current,
   onEvent,
   onSession,
   onNewSession,
-  cubes,
-  activeCubeId,
-  onCube,
-  onManageCubes,
-  cubePickerRef,
+  onRenameSession,
+  onDeleteSession,
+
   scrambleType,
   pickers = true,
   onPalette,
   onSettings,
   onAppearance,
   homeHref,
+
   layoutEditing,
   onEditLayout,
 }: Props) {
   const forEvent = sessions.filter((s) => s.event === event);
+  // Right-click works on the pickers too, as on any Plasma widget.
+  const [menu, setMenu] = useState<{ x: number; y: number; items: ContextMenuEntry[] } | null>(null);
+  const openMenu = (items: ContextMenuEntry[]) => (e: React.MouseEvent) => {
+    e.preventDefault();
+    setMenu({ x: e.clientX, y: e.clientY, items });
+  };
   return (
     <header className="topbar">
-      <div className="topbar-rail">
-        <RailButton icon="settings" label="Settings" shortcut="Mod+," onClick={onSettings} />
-        <RailButton icon="palette" label="Appearance" onClick={onAppearance} />
-        {layoutEditing !== undefined && (
-          <RailButton icon="layout" label="Edit layout" pressed={layoutEditing} onClick={onEditLayout} />
-        )}
-        {/* The logo goes home, as on any site; a real link, so it also opens in a new tab. */}
+      {/* Left: the logo (home, a real link) and the pages, as on any modern site. */}
+      <nav className="topbar-nav" aria-label="Pages">
         <a
           className="brand"
           href={homeHref}
           title="cpTimer: back to the timer"
-          aria-current={view === "timer" ? "page" : undefined}
-          onClick={(e) => {
-            if (e.button !== 0 || e.metaKey || e.ctrlKey || e.shiftKey || e.altKey) return;
-            e.preventDefault();
-            onView("timer");
-          }}
         >
           <img className="brand-mark" src="/icon.svg" alt="" />
           <span className="brand-name">cpTimer</span>
         </a>
-        <RailButton
-          icon="target"
-          label="Trainer"
-          pressed={view === "trainer"}
-          onClick={() => onView(view === "trainer" ? "timer" : "trainer")}
-        />
-        <RailButton
-          icon="chart"
-          label="Insights"
-          pressed={view === "insights"}
-          onClick={() => onView(view === "insights" ? "timer" : "insights")}
-        />
-        <RailButton icon="search" label="Commands" shortcut="Mod+K" onClick={onPalette} />
-      </div>
+
+      </nav>
 
       <div className="topbar-controls" hidden={!pickers}>
         {scrambleType && (
@@ -169,7 +137,16 @@ export function TopBar({
           options={EVENT_OPTIONS}
           onChange={onEvent}
         />
-        <div className="session-group">
+        <div
+          className="session-group"
+          onContextMenu={openMenu([
+            { kind: 'label', label: current.name },
+            { label: 'New session…', onSelect: onNewSession },
+            { label: 'Rename…', onSelect: onRenameSession },
+            { kind: 'separator' },
+            { label: 'Delete session', danger: true, onSelect: onDeleteSession },
+          ])}
+        >
           <Select
             className="select-session"
             label="Session"
@@ -188,34 +165,29 @@ export function TopBar({
             <Icon name="plus" />
           </button>
         </div>
-        <Select
-          ref={cubePickerRef}
-          className="select-cube"
-          label="Cube"
-          title={`Cube: ${cubes.find((c) => c.id === activeCubeId)?.name ?? "No cube"} (${shortcutLabel("U")})`}
-          value={activeCubeId ?? NONE}
-          options={[
-            { value: NONE, label: "No cube" },
-            ...cubes.map((c) => ({ value: c.id, label: c.name })),
-          ]}
-          onChange={(v) => onCube(v === NONE ? null : v)}
-          actions={[
-            {
-              id: "manage",
-              label: "Manage cubes…",
-              icon: "settings",
-              onSelect: onManageCubes,
-            },
-          ]}
-        />
+
       </div>
 
+      {/* Right: search and the app's own settings. */}
+      <div className="topbar-actions">
+        <button type="button" className="topbar-search" onClick={onPalette} title={`Search commands (${shortcutLabel("Mod+K")})`}>
+          <Icon name="search" />
+          <span className="search-label">Search</span>
+          <kbd>{shortcutLabel("Mod+K")}</kbd>
+        </button>
+        {layoutEditing !== undefined && (
+          <ActionButton icon="layout" label="Edit layout" pressed={layoutEditing} onClick={onEditLayout} />
+        )}
+        <ActionButton icon="palette" label="Appearance" onClick={onAppearance} />
+        <ActionButton icon="settings" label="Settings" shortcut="Mod+," onClick={onSettings} />
+      </div>
+      {menu && <ContextMenu x={menu.x} y={menu.y} items={menu.items} onClose={() => setMenu(null)} />}
     </header>
   );
 }
 
 /** One square button in the corner block. */
-function RailButton({
+function ActionButton({
   icon,
   label,
   shortcut,
@@ -231,7 +203,7 @@ function RailButton({
   return (
     <button
       type="button"
-      className="icon-button rail-button"
+      className="icon-button action-button"
       aria-label={label}
       title={shortcut ? `${label} (${shortcutLabel(shortcut)})` : label}
       aria-pressed={pressed}
@@ -241,3 +213,5 @@ function RailButton({
     </button>
   );
 }
+
+export type View = "timer" | "trainer" | "insights" | "store";

@@ -1,3 +1,4 @@
+import { DEFAULT_FEATURES } from './features.js';
 import { LOCAL_VISION_ENABLED } from './camera/visionClient.js';
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { useLiveQuery } from 'dexie-react-hooks';
@@ -57,7 +58,6 @@ import { useWakeLock } from './hooks/useWakeLock.js';
 import { TopBar, type ScrambleTypePicker, type View } from './components/TopBar.js';
 import { pathFor, useViewRoute } from './hooks/useViewRoute.js';
 import { ClockPanel } from './components/ClockPanel.js';
-import type { SelectHandle } from './components/Select.js';
 import { TrainerView } from './trainer/TrainerView.js';
 import { InsightsView } from './insights/InsightsView.js';
 import { CameraPanel } from './camera/CameraPanel.js';
@@ -84,11 +84,11 @@ import { Toasts, useToasts } from './components/Toasts.js';
 import { AskProvider, defaultSessionName, useAskDialog } from './components/AskDialog.js';
 import { TimerScreen } from './layout/TimerScreen.js';
 import { PanelOptionsDialog } from './components/PanelOptionsDialog.js';
-import { PANEL_NAMES } from './layout/model.js';
+import { PANEL_NAMES, panelName, type Node as LayoutTree } from './layout/model.js';
 import { isConfigurable, optionsFor, resetOptions, withOptions, withLegacyFallbacks, type ConfigurablePanel, type ListColumn, type PanelOptionsMap } from './layout/panel-options.js';
 import { statsSpecs } from './layout/stats-specs.js';
 import { useStacked } from './layout/useStacked.js';
-import { activeCubeFor, cubeFieldsOf, useCubes, withActiveCube } from './gear/store.js';
+import { activeCubeFor, cubeFieldsOf, useCubes } from './gear/store.js';
 import type { CubeRow } from './gear/types.js';
 import { CARD_FEATURE, type PanelId } from './layout/model.js';
 
@@ -248,7 +248,6 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
   const cubes = useCubes();
   const eventCubes = useMemo(() => cubes.filter((c) => c.event === event && !c.archived), [cubes, event]);
   const activeCube = activeCubeFor(settings, event, cubes);
-  const cubePickerRef = useRef<SelectHandle>(null);
   const [view, setView] = useViewRoute();
   const [burst, setBurst] = useState(0);
   const stacked = useStacked();
@@ -357,14 +356,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
     [],
   );
 
-  const chooseCube = useCallback(
-    (id: string | null) => update({ activeCube: withActiveCube(settings, event, id) }),
-    [update, settings, event],
-  );
-
-  const openCubePicker = useCallback(() => {
-    cubePickerRef.current?.open();
-  }, []);
+  const openCubePicker = useCallback(() => setSettingsTab('cubes'), []);
 
   const deleteSolve = useCallback(
     (solve: SolveRow) => {
@@ -673,13 +665,27 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
     },
     [update, settings.features, hiddenPanels],
   );
-  // Back to the default arrangement with the default panels shown. The camera is left as it is
-  // (turning it on asks for permission, so only the user does that), and so is the clock, an extra.
+  const layoutSnapshot = useCallback(
+    () => ({ layout: settings.layout ?? null, hiddenPanels, features: settings.features }),
+    [settings.layout, settings.features, hiddenPanels],
+  );
   const resetLayout = useCallback(() => {
+    const before = layoutSnapshot();
     const features = { ...settings.features };
-    for (const [id, feature] of Object.entries(CARD_FEATURE)) if (feature && id !== 'camera' && id !== 'clock') features[feature] = true;
+    for (const [id, feature] of Object.entries(CARD_FEATURE)) if (feature && id !== 'camera' && id !== 'clock') features[feature] = DEFAULT_FEATURES[feature];
     update({ layout: null, hiddenPanels: [], features });
-  }, [update, settings.features]);
+    show({ message: 'Layout back to defaults', action: { label: 'Undo', run: () => update(before) } });
+  }, [update, settings.features, layoutSnapshot, show]);
+  // Removing a panel (or a spacer, which only lives in the tree) can be undone, as in Plasma.
+  const removePanelUndoable = useCallback(
+    (id: PanelId, layout?: LayoutTree) => {
+      const before = layoutSnapshot();
+      if (layout) update({ layout });
+      else setPanelShown(id, false);
+      show({ message: `${panelName(id)} removed`, action: { label: 'Undo', run: () => update(before) } });
+    },
+    [layoutSnapshot, setPanelShown, update, show],
+  );
 
   // ---- commands and shortcuts ----------------------------------------------
 
@@ -930,19 +936,15 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
     <div className={focused ? 'app focused' : 'app'}>
       <Wallpaper wallpaper={wallpaper} paused={focused} reducedMotion={settings.appearance.reducedMotion} />
       <TopBar
-        view={view}
-        onView={setView}
         event={event}
         sessions={sessions}
         current={session}
         onEvent={(e) => void switchEvent(e)}
         onSession={selectSession}
         onNewSession={() => void newSession()}
-        cubes={eventCubes}
-        activeCubeId={activeCube?.id ?? null}
-        onCube={chooseCube}
-        onManageCubes={() => setSettingsTab('cubes')}
-        cubePickerRef={cubePickerRef}
+        onRenameSession={() => void rename()}
+        onDeleteSession={() => void removeSession()}
+
         scrambleType={view === 'timer' ? scrambleTypePicker : undefined}
         pickers={view === 'timer'}
         onPalette={() => setPaletteOpen(true)}
@@ -991,11 +993,25 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
           onLayout={(layout) => update({ layout })}
           editing={layoutEditing}
           onDone={() => setEditingLayout(false)}
-          onRemove={(id) => setPanelShown(id, false)}
+          onRemove={removePanelUndoable}
           onRestore={(id) => setPanelShown(id, true)}
           onReset={resetLayout}
           onConfigure={configure}
           onEdit={() => setEditingLayout(true)}
+          panelMenus={{
+            scramble: [
+              {
+                label: 'Copy scramble',
+                disabled: !queue.scramble,
+                onSelect: () =>
+                  void navigator.clipboard
+                    .writeText(queue.scramble ?? '')
+                    .then(() => show({ message: 'Scramble copied' }), () => show({ message: 'Could not copy the scramble' })),
+              },
+              { label: 'Previous scramble', disabled: !queue.canGoBack, onSelect: queue.previous },
+              { label: 'Next scramble', onSelect: queue.next },
+            ],
+          }}
           nodes={{
             scramble: !hiddenPanels.includes('scramble') && (
               <ScrambleBar

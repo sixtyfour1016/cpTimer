@@ -1,8 +1,8 @@
-import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type ReactNode } from 'react';
 import { Icon } from '../components/Modal.js';
-import { ContextMenu } from '../components/ContextMenu.js';
+import { ContextMenu, type ContextMenuEntry } from '../components/ContextMenu.js';
 import { isConfigurable } from './panel-options.js';
-import { CARD_IDS, PANEL_IDS, addSpacer, isSpacer, panelName, removePanel, hasLeftRail, normalise, type Node, type PanelId, type Path, type Side } from './model.js';
+import { CARD_IDS, PANEL_IDS, addSpacer, isSpacer, panelName, removePanel, normalise, type Node, type PanelId, type Path, type Side } from './model.js';
 import { useGestures, type Drag, type Gestures } from './useGestures.js';
 import { useStacked } from './useStacked.js';
 import './TimerScreen.css';
@@ -16,7 +16,10 @@ interface Props {
   editing: boolean;
   onDone: () => void;
   /** Takes a panel off the screen (the timer cannot be removed). */
-  onRemove: (id: PanelId) => void;
+  /** Removes a panel; for a spacer (which lives only in the tree) `layout` is the tree without it. */
+  onRemove: (id: PanelId, layout?: Node) => void;
+  /** A panel's own actions, first in its right-click menu (Copy scramble, Next…). */
+  panelMenus?: Partial<Record<PanelId, readonly ContextMenuEntry[]>>;
   /** Brings a removed panel back; the layout finds it a place. */
   onRestore: (id: PanelId) => void;
   /** Default arrangement with every panel shown. */
@@ -47,7 +50,7 @@ const HINT =
  * and the editor for rearranging them. On a phone-sized screen it falls back
  * to the plain stacked page and ignores the layout.
  */
-export function TimerScreen({ nodes, layout: stored, onLayout, editing, onDone, onRemove, onRestore, onReset, onConfigure, onEdit }: Props) {
+export function TimerScreen({ nodes, layout: stored, onLayout, editing, onDone, onRemove, onRestore, onReset, onConfigure, onEdit, panelMenus }: Props) {
   const stacked = useStacked();
   const key = PANEL_IDS.filter((id) => nodes[id]).join(',');
   const visible = useMemo(() => (key ? (key.split(',') as PanelId[]) : []), [key]);
@@ -65,6 +68,7 @@ export function TimerScreen({ nodes, layout: stored, onLayout, editing, onDone, 
       onRemove={onRemove}
       onRestore={onRestore}
       onReset={onReset}
+      panelMenus={panelMenus}
       onConfigure={onConfigure}
       onEdit={onEdit}
     />
@@ -99,7 +103,7 @@ function StackedScreen({ nodes }: { nodes: Props['nodes'] }) {
 
 interface TreeProps extends Pick<
   Props,
-  'nodes' | 'onDone' | 'onLayout' | 'editing' | 'onRemove' | 'onRestore' | 'onReset' | 'onConfigure' | 'onEdit'
+  'nodes' | 'onDone' | 'onLayout' | 'editing' | 'onRemove' | 'onRestore' | 'onReset' | 'onConfigure' | 'onEdit' | 'panelMenus'
 > {
   layout: Node;
 }
@@ -112,16 +116,16 @@ interface Context {
   /** The panel just brought back, shown highlighted for a moment. */
   flash: PanelId | null;
   onDone: () => void;
-  onRemove: (id: PanelId) => void;
+  /** Removes a panel; for a spacer (which lives only in the tree) `layout` is the tree without it. */
+  onRemove: (id: PanelId, layout?: Node) => void;
   onConfigure?: (id: PanelId) => void;
   onMenu: (id: PanelId, x: number, y: number) => void;
 }
 
-function TreeScreen({ nodes, layout, onLayout, editing, onDone, onRemove: removeFixed, onRestore, onReset, onConfigure, onEdit }: TreeProps) {
+function TreeScreen({ nodes, layout, onLayout, editing, onDone, onRemove: removeFixed, onRestore, onReset, onConfigure, onEdit, panelMenus }: TreeProps) {
   const rootRef = useRef<HTMLDivElement>(null);
   const gestures = useGestures({ rootRef, layout, onCommit: onLayout });
   const { drag, draft, cancel } = gestures;
-  useRailWidth(rootRef, hasLeftRail(draft ?? layout), layout);
 
   // Escape abandons a gesture first, then leaves the editor (unless a dialog has the key).
   useEffect(() => {
@@ -146,7 +150,7 @@ function TreeScreen({ nodes, layout, onLayout, editing, onDone, onRemove: remove
   const onRemove = (id: PanelId) => {
     if (!isSpacer(id)) return removeFixed(id);
     const rest = removePanel(layout, id);
-    if (rest) onLayout(rest);
+    if (rest) removeFixed(id, rest);
   };
   const spacer = (beside?: PanelId) => {
     onLayout(addSpacer(layout, beside));
@@ -173,9 +177,9 @@ function TreeScreen({ nodes, layout, onLayout, editing, onDone, onRemove: remove
           x={menu.x}
           y={menu.y}
           items={[
+            ...(panelMenus?.[menu.id]?.length ? [...panelMenus[menu.id]!, { kind: 'separator' as const }] : []),
             { kind: 'label', label: panelName(menu.id) },
             ...(onConfigure && isConfigurable(menu.id) ? [{ label: 'Configure…', onSelect: () => onConfigure(menu.id) }] : []),
-            { label: 'Add spacer beside', onSelect: () => spacer(menu.id) },
             ...(onEdit ? [{ label: 'Edit layout', onSelect: onEdit }] : []),
             ...(menu.id !== 'timer'
               ? [{ kind: 'separator' as const }, { label: `Remove ${panelName(menu.id)}`, danger: true, onSelect: () => onRemove(menu.id) }]
@@ -189,8 +193,8 @@ function TreeScreen({ nodes, layout, onLayout, editing, onDone, onRemove: remove
         <div className="layout-bar card" role="toolbar" aria-label="Edit layout">
           <p className="layout-hint">{HINT}</p>
           <AddPanel removed={removed} onRestore={restore} onSpacer={() => spacer()} />
-          <button type="button" className="ghost" onClick={onReset}>
-            Reset layout
+          <button type="button" className="ghost" onClick={onReset} title="Back to the default arrangement (you can undo)">
+            Defaults
           </button>
           <button type="button" className="primary" onClick={onDone}>
             Done
@@ -199,46 +203,6 @@ function TreeScreen({ nodes, layout, onLayout, editing, onDone, onRemove: remove
       )}
     </>
   );
-}
-
-/**
- * Publishes the left sidebar's width as --rail-w on the app, so the top bar's
- * corner block (csTimer's buttons around the logo) stays exactly as wide as the
- * sidebar, even while a divider is dragged; and pushes the sidebar down below
- * that block, which reaches past the top bar as csTimer's does. Cleared when
- * the layout has no left sidebar.
- */
-function useRailWidth(rootRef: React.RefObject<HTMLDivElement | null>, rail: boolean, layout: Node) {
-  useLayoutEffect(() => {
-    const root = rootRef.current;
-    const app = root?.closest<HTMLElement>('.app');
-    const tile = root?.querySelector<HTMLElement>(':scope > .split-row > .tile:first-child');
-    if (!root || !app) return;
-    const clear = () => {
-      app.style.removeProperty('--rail-w');
-      delete app.dataset.rail;
-      if (tile) tile.style.marginTop = '';
-    };
-    if (!rail || !tile) return clear();
-    app.dataset.rail = '';
-    const corner = app.querySelector<HTMLElement>('.topbar-rail');
-    const set = () => {
-      app.style.setProperty('--rail-w', `${tile.getBoundingClientRect().width}px`);
-      // The block only reaches down when the CSS takes it out of the bar (not on phones).
-      const below = corner && getComputedStyle(corner).position === 'absolute';
-      const drop = below ? corner.getBoundingClientRect().bottom + 8 - root.getBoundingClientRect().top : 0;
-      tile.style.marginTop = drop > 0 ? `${Math.round(drop)}px` : '';
-    };
-    set();
-    const ro = new ResizeObserver(set);
-    ro.observe(tile);
-    ro.observe(root);
-    if (corner) ro.observe(corner);
-    return () => {
-      ro.disconnect();
-      clear();
-    };
-  }, [rootRef, rail, layout]);
 }
 
 function NodeView({ node, path, ctx }: { node: Node; path: Path; ctx: Context }) {

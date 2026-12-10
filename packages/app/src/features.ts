@@ -31,7 +31,7 @@ export const FEATURES: readonly FeatureDef[] = [
     id: 'preview',
     name: 'Scramble preview',
     description: 'A 3D or 2D view of the scrambled puzzle, so you can check your scramble.',
-    defaultOn: true,
+    defaultOn: false,
   },
   {
     id: 'chart',
