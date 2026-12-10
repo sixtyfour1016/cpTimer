@@ -5,6 +5,7 @@ import { readCubeBoxes, readPoseOutput } from '../../../vision/src/model-tensors
 import { letterboxRgba, paddedCropLetterboxRgba } from '../../../vision/src/model-image.js';
 import { MovingTarget } from '../../../vision/src/model-target.js';
 import { downloadStockModels } from './model-download.js';
+import { BrowserModelFrameReader } from './browser-model-frame-reader.js';
 
 export async function loadBrowserModelSessions(
   progress: (name: string, fraction: number, attempt: number, source: 'network' | 'cache') => void,
@@ -46,8 +47,7 @@ export async function observeBrowserVideo(
       const sink=new VideoSampleSink(track,{hardwareAcceleration:'prefer-software'});
       const tracker=new ModelObservationTracker(), selector=new MovingTarget(), result:FrameObservation[]=[];
       const det=new OffscreenCanvas(640,640);
-      const raw = new OffscreenCanvas(1,1);
-      const display = new OffscreenCanvas(1,1);
+      const frameReader = new BrowserModelFrameReader();
       let frame=0;
       let detected = 0, pointCount = 0, landmarkCount = 0, peakBox = 0, peakPose = 0;
       async function run<T>(model:typeof pose, pixels:Uint8ClampedArray, edge:number, decode:(data:Float32Array,dims:readonly number[])=>T){
@@ -67,31 +67,8 @@ export async function observeBrowserVideo(
         const tMs=Math.max(0,(sample.timestamp-pts0)*1000),frameIndex=frame++;
         let image: {width:number;height:number;data:Uint8ClampedArray};
         try {
-          const {width, height} = sample.visibleRect;
-          if (width < 16 || height < 16 || width * height > 3840 * 2160) throw new Error('Unsupported decoded video size.');
-          if (raw.width !== width || raw.height !== height) { raw.width = width; raw.height = height; }
-          const videoFrame = sample.toVideoFrame();
-          try {
-            const bytes = new Uint8ClampedArray(width * height * 4);
-            await videoFrame.copyTo(bytes, {format:'RGBA', layout:[{offset:0,stride:width*4}]});
-            raw.getContext('2d',{willReadFrequently:true})!.putImageData(new ImageData(bytes,width,height),0,0);
-            image = {width,height,data:bytes};
-            if (frameIndex === 0) console.info('Browser reconstruction: decoded pixel', Array.from(bytes.slice(bytes.length >>> 1,(bytes.length >>> 1)+12)));
-          } finally { videoFrame.close(); }
-          if (!sample.rotation && !sample.flip && width === sample.displayWidth && height === sample.displayHeight) {
-            // Keep the exact VideoFrame RGBA bytes for deterministic model resampling.
-          } else {
-            if (display.width !== sample.displayWidth || display.height !== sample.displayHeight) {
-              display.width = sample.displayWidth; display.height = sample.displayHeight;
-            }
-            const ctx=display.getContext('2d',{willReadFrequently:true})!;
-            ctx.resetTransform(); ctx.clearRect(0,0,display.width,display.height);
-            ctx.translate(display.width/2,display.height/2);
-            if(sample.flip) ctx.scale(-1,1);
-            ctx.rotate(sample.rotation*Math.PI/180);
-            ctx.drawImage(raw,-sample.squarePixelWidth/2,-sample.squarePixelHeight/2,sample.squarePixelWidth,sample.squarePixelHeight);
-            image={width:display.width,height:display.height,data:ctx.getImageData(0,0,display.width,display.height).data};
-          }
+          image = await frameReader.read(sample);
+          if (frameIndex === 0) console.info('Browser reconstruction: decoded pixel', Array.from(image.data.slice(image.data.length >>> 1,(image.data.length >>> 1)+12)));
         } finally { sample.close(); }
         const {width,height}=image;
         const d=letterboxRgba(image,det.width);
