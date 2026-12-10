@@ -107,7 +107,7 @@ export function useVideoReconstruct(): VideoReconstruct {
         const { cuberPov, povTransform } = (await db.solves.get(job.solveId)) ?? {};
         const orient = (await loadSettings()).solvingOrientation;
         const orientation = orient && { top: FACE_OF[orient.top], front: FACE_OF[orient.front] };
-        const reply = await decodeInWorker({ observations, scramble: job.scramble, startMs, stopMs, ownAlgs, orientation, cuberPov, povTransform: povTransform ?? undefined });
+        const reply = await decodeInWorker({ observations, scramble: job.scramble, startMs, stopMs, ownAlgs, orientation, preset: 'fast', cuberPov, povTransform: povTransform ?? undefined });
         if (!reply.ok) throw new Error(reply.error);
         if (!reply.solved) throw new Error('The reconstruction did not replay to a solved cube. No result was saved.');
         const confidence = reply.solved ? 0.9 : 0.6;

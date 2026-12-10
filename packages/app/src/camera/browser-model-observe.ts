@@ -3,6 +3,7 @@ import type { FrameObservation } from '@cube/contracts';
 import { ModelObservationTracker, MODEL_CROP_SIDE } from '../../../vision/src/model-observation.js';
 import { readCubeBoxes, readPoseOutput } from '../../../vision/src/model-tensors.js';
 import { letterboxRgba, paddedCropLetterboxRgba } from '../../../vision/src/model-image.js';
+import { MovingTarget } from '../../../vision/src/model-target.js';
 import { downloadStockModels } from './model-download.js';
 
 export async function loadBrowserModelSessions(
@@ -43,12 +44,11 @@ export async function observeBrowserVideo(
       if(!track||!await track.canDecode())throw new Error('This browser cannot decode the recorded video.');
       const pts0=await track.getFirstTimestamp();
       const sink=new VideoSampleSink(track,{hardwareAcceleration:'prefer-software'});
-      const tracker=new ModelObservationTracker(), result:FrameObservation[]=[];
+      const tracker=new ModelObservationTracker(), selector=new MovingTarget(), result:FrameObservation[]=[];
       const det=new OffscreenCanvas(640,640);
       const raw = new OffscreenCanvas(1,1);
       const display = new OffscreenCanvas(1,1);
-      let previous: {rect: [number,number,number,number]; energy:number} | undefined;
-      let previousPixels: Uint8ClampedArray | undefined;
+      let frame=0;
       let detected = 0, pointCount = 0, landmarkCount = 0, peakBox = 0, peakPose = 0;
       async function run<T>(model:typeof pose, pixels:Uint8ClampedArray, edge:number, decode:(data:Float32Array,dims:readonly number[])=>T){
         const size=edge*edge, channels=new Float32Array(3*size);
@@ -63,8 +63,8 @@ export async function observeBrowserVideo(
           } finally { for(const output of Object.values(outputs))output.dispose(); }
         } finally { tensor.dispose(); }
       }
-      for await(const sample of sink.samples(pts0+startMs/1000,pts0+stopMs/1000+0.001)){
-        const tMs=Math.max(0,(sample.timestamp-pts0)*1000),frame=result.length;
+      for await(const sample of sink.samples(pts0)){
+        const tMs=Math.max(0,(sample.timestamp-pts0)*1000),frameIndex=frame++;
         let image: {width:number;height:number;data:Uint8ClampedArray};
         try {
           const {width, height} = sample.visibleRect;
@@ -76,7 +76,7 @@ export async function observeBrowserVideo(
             await videoFrame.copyTo(bytes, {format:'RGBA', layout:[{offset:0,stride:width*4}]});
             raw.getContext('2d',{willReadFrequently:true})!.putImageData(new ImageData(bytes,width,height),0,0);
             image = {width,height,data:bytes};
-            if (frame === 0) console.info('Browser reconstruction: decoded pixel', Array.from(bytes.slice(bytes.length >>> 1,(bytes.length >>> 1)+12)));
+            if (frameIndex === 0) console.info('Browser reconstruction: decoded pixel', Array.from(bytes.slice(bytes.length >>> 1,(bytes.length >>> 1)+12)));
           } finally { videoFrame.close(); }
           if (!sample.rotation && !sample.flip && width === sample.displayWidth && height === sample.displayHeight) {
             // Keep the exact VideoFrame RGBA bytes for deterministic model resampling.
@@ -95,48 +95,22 @@ export async function observeBrowserVideo(
         } finally { sample.close(); }
         const {width,height}=image;
         const d=letterboxRgba(image,det.width);
-        if(frame===0) console.info("Browser reconstruction: first frame", width, height, Array.from(d.pixels.slice((320*640+320)*4,(320*640+324)*4)));
+        if(frameIndex===0) console.info("Browser reconstruction: first frame", width, height, Array.from(d.pixels.slice((320*640+320)*4,(320*640+324)*4)));
         const boxes=await run(box,d.pixels,640,(data,dims)=>{ for(let i=4*dims[2]!;i<data.length;i++) peakBox=Math.max(peakBox,data[i]!); return readCubeBoxes(data,dims,d.transform); });
-        // Rank all detections, not just the first box. A static spare often has
-        // higher detector confidence than the turning cube.
-        const dist=(r:number[],p:number[])=>Math.hypot((r[0]!+r[2]!)-(p[0]!+p[2]!),(r[1]!+r[3]!)-(p[1]!+p[3]!))/2;
-        const before = previousPixels;
-        const prior = previous;
-        const ranked = boxes.map((box) => {
-          const [l,t,r,b]=box.rect, w=r-l, h=b-t;
-          const distance = prior ? dist(box.rect,prior.rect) : Infinity;
-          const linked = distance < Math.max(w,h) * .7;
-          let energy=0;
-          if (before) {
-            for (let y=1;y<=6;y++) for(let x=1;x<=6;x++) {
-              const lx=Math.min(639,Math.max(0,Math.round((l+w*x/7)*d.transform.scale+d.transform.x)));
-              const ly=Math.min(639,Math.max(0,Math.round((t+h*y/7)*d.transform.scale+d.transform.y)));
-              const offset=4*(ly*640+lx);
-              for(let c=0;c<3;c++) energy += Math.abs(d.pixels[offset+c]!-before[offset+c]!);
-            }
-            energy /= 36*3*255;
-          }
-          const smoothed=linked && prior ? .55*energy+.45*prior.energy : energy;
-          return { ...box, linked, energy:smoothed, value:box.score+Math.min(.85,4*smoothed)+(linked ? .04 : 0) };
-        });
-        previousPixels=d.pixels;
-        const chosen=ranked.sort((a,b)=>b.value-a.value)[0];
-        if(!chosen){result.push(tracker.process({frame,tMs,box:null,points:[]}).observation);continue;}
+        const chosen=selector.choose(image.data,width,height,boxes.map(({rect,score})=>({box:rect,score})));
+        if(!chosen){const observation=tracker.process({frame:frameIndex,tMs,box:null,points:[]}).observation;if(tMs>=startMs&&tMs<=stopMs)result.push(observation);continue;}
         detected++;
-        if (prior && !chosen.linked) tracker.reset();
-        previous=chosen;
-        const [l,t,r,b]=chosen.rect;
-        const z=paddedCropLetterboxRgba(image,chosen.rect,256);
-        const q=paddedCropLetterboxRgba(image,chosen.rect,MODEL_CROP_SIDE);
+        const [l,t,r,b]=chosen;
+        const z=paddedCropLetterboxRgba(image,chosen,256);
+        const q=paddedCropLetterboxRgba(image,chosen,MODEL_CROP_SIDE);
         const {points,landmarks}=await run(pose,z.pixels,256,(data,dims)=>{ for(let i=4*dims[2]!;i<13*dims[2]!;i++) peakPose=Math.max(peakPose,data[i]!); return readPoseOutput(data,dims,z.transform); });
         pointCount += points.length;
         landmarkCount += landmarks.length;
         const position=<T extends {x:number;y:number}>(p:T):T=>({...p,x:p.x*q.transform.scale+q.transform.x,y:p.y*q.transform.scale+q.transform.y});
-        const {observation}=tracker.process({ frame,tMs,box:chosen.rect,points:points.map(position),landmarks:landmarks.map(position),rgba:q.pixels,
-          cropTransform:[...q.origin,q.transform.scale,q.transform.x,q.transform.y] });
+        const {observation}=tracker.process({frame:frameIndex,tMs,box:chosen,points:points.map(position),landmarks:landmarks.map(position),rgba:q.pixels,
+          cropTransform:[...q.origin,q.transform.scale,q.transform.x,q.transform.y]});
         const cameraObservation = {...observation,cubeBox:{x:l/width,y:t/height,w:(r-l)/width,h:(b-t)/height}};
-        result.push(cameraObservation);
-        videoProgress(Math.min(1,Math.max(0,(tMs-startMs)/(stopMs-startMs))));
+        if(tMs>=startMs&&tMs<=stopMs){result.push(cameraObservation);videoProgress(Math.min(1,Math.max(0,(tMs-startMs)/(stopMs-startMs))));}
       }
       console.info('Browser reconstruction: model reads', {detected, pointCount, landmarkCount, peakBox, peakPose});
       if(!result.length)throw new Error('No decodable frames in the solve window.');
