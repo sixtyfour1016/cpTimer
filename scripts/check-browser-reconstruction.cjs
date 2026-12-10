@@ -5,7 +5,9 @@ const fixture = process.env.CPTIMER_RECON_FIXTURE;
 if (!fixture) throw new Error('Set CPTIMER_RECON_FIXTURE (fixture JSON).');
 const {chromium}=require(process.env.CPTIMER_PLAYWRIGHT_MODULE || 'playwright');
 const root = path.resolve(process.argv[2] ?? 'packages/app/dist');
-const base = 'http://127.0.0.1:38819';
+const port=process.env.CPTIMER_TEST_PORT||'38819';
+if(!/^\d{4,5}$/.test(port))throw Error('Invalid test port.');
+const base = 'http://127.0.0.1:'+port;
 const reference = JSON.parse(fs.readFileSync(fixture));
 const oraclePath = process.env.CPTIMER_CLI_ORACLE;
 if (!oraclePath) throw Error('Set CPTIMER_CLI_ORACLE to the pinned standalone CLI result for this fixture.');
@@ -30,7 +32,7 @@ if (JSON.stringify(oracle.modelHashes) !== JSON.stringify(models.map(m=>m.sha256
  throw Error('CLI oracle model hashes differ from browser model pins.');
 const allowedModels = new Map(models.map(m=>[m.url,m]));
 const modelResponses = new Map(models.map(m=>[m.url,{responses:0,verified:0,errors:[]} ]));
-const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','--directory',root],{stdio:'ignore'});
+const server=spawn('python3',['-m','http.server',port,'--bind','127.0.0.1','--directory',root],{stdio:'ignore'});
 (async()=>{let browser;try{
  for(let i=0;i<25;i++){try{if((await fetch(base)).ok)break}catch{}await new Promise(r=>setTimeout(r,200));}
  browser=await chromium.launch({executablePath:process.env.CPTIMER_CHROMIUM,headless:false,args:['--enable-unsafe-webgpu','--ignore-gpu-blocklist','--ozone-platform=x11','--enable-features=Vulkan','--use-angle=vulkan','--disable-vulkan-surface','--disable-background-networking']});
@@ -39,7 +41,8 @@ const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','-
  const p=await context.newPage();
  p.on('response',r=>{const record=modelResponses.get(r.url());if(!record)return;record.responses++;if(r.fromServiceWorker())record.errors.push('response came from service worker');if(r.status()!==200)record.errors.push('HTTP '+r.status());});
  p.on('console',m=>{if(['error','warning'].includes(m.type()) || m.text().includes('Browser reconstruction:')) console.log(m.text().slice(0,700));});
- p.on('pageerror',err=>console.log('pageerror',String(err)));
+ const pageErrors=[];
+ p.on('pageerror',err=>{pageErrors.push(String(err));console.log('pageerror',String(err));});
  await p.goto(base);await p.locator('header.topbar .topbar-controls').waitFor({state:'visible'});
  const adapter=await p.evaluate(async()=>{const a=await navigator.gpu?.requestAdapter();return a && !a.info.isFallbackAdapter && a.info.vendor});
  if(!adapter)throw Error('Hardware WebGPU unavailable');console.log('adapter',adapter);
@@ -60,7 +63,7 @@ const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','-
  const button=p.getByRole('button',{name:'Reconstruct from video',exact:true});
  try{await button.waitFor({state:'visible',timeout:8000});}catch(e){console.log('page',p.url(),(await p.locator('body').innerText()).slice(-4000));throw e}
  await button.click();
- const status=p.getByText(/^(Done:|Couldn't reconstruct:)/);
+ const status=p.getByRole('dialog').getByText(/^(Done:|Couldn't reconstruct:)/);
  await status.waitFor({state:'visible',timeout:300000});
  const checkOutcome=(message)=>{
   if(message?.startsWith('Done:')) return true;
@@ -119,39 +122,17 @@ const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','-
  // Retain family case: lowercase is wide turns, uppercase M/E/S are slices, and suffixes preserve turn amount.
  const moves=(actual.reconstruction?.moves??[]).map(({move:{family,amount}})=>`${family}${amount===2?'2':amount===-1?"'":''}`);
  const expected=[...reference.inspection_moves,...reference.move_sequence];
- const { puzzles }=await import('cubing/puzzles');
- const cube=await puzzles['3x3x3'].kpuzzle();
- const basePattern=cube.defaultPattern();
- const orientations=['','x','x2',"x'",'z',"z'"].flatMap(x=>['','y','y2',"y'"].map(y=>[x,y].filter(Boolean).join(' ')));
- const centers=basePattern.patternData.CENTERS.pieces.join(',');
- const stateKey=(pattern)=>{
-   const canon=orientations.map(rotation=>pattern.applyAlg(rotation)).find(p=>p.patternData.CENTERS.pieces.join(',')===centers);
-   if(!canon)throw Error('Cube center frame could not be normalized.');
-   return JSON.stringify([canon.patternData.EDGES,canon.patternData.CORNERS]);
- };
- const trace=(sequence)=>{
-   let p=basePattern.applyAlg(reference.scramble);
-   let last=stateKey(p);
-   const states=[];
-   for(const token of sequence){
-     p=p.applyAlg(token);
-     const next=stateKey(p);
-     if(next!==last)states.push(next);
-     last=next;
-   }
-   return states;
- };
- const found=trace(moves), want=trace(expected), native=trace(oracle.moves);
+ const {trace,terminal,solvedState}=await require('./reconstruction-trace.cjs').reconstructionTrace();
+ const found=trace(reference.scramble,moves), want=trace(reference.scramble,expected), native=trace(reference.scramble,oracle.moves);
  const equal=(a,b)=>a.length===b.length&&a.every((value,i)=>value===b[i]);
  const nativeExact=oracle.solved&&equal(native,want);
  const browserExact=browserSolved&&equal(found,want);
- const terminal=(sequence)=>stateKey(basePattern.applyAlg(reference.scramble).applyAlg(sequence.join(' ')));
- const solvedState=stateKey(basePattern);
- if((terminal(oracle.moves)===solvedState)!==oracle.solved)throw Error('CLI oracle replay flag conflicts with its move sequence.');
- if(browserSolved&&terminal(moves)!==solvedState)throw Error('Saved browser replay is not solved.');
+ if((terminal(reference.scramble,oracle.moves)===solvedState)!==oracle.solved)throw Error('CLI oracle replay flag conflicts with its move sequence.');
+ if(browserSolved&&terminal(reference.scramble,moves)!==solvedState)throw Error('Saved browser replay is not solved.');
  if(positiveControl&&!nativeExact)throw Error('This fixture is not a CLI-exact positive control.');
  if(nativeExact&&!browserExact)throw Error('Browser lost an exact CLI reconstruction.');
  if(violations.length)throw Error('Unexpected network requests: '+violations.join(', '));
+ if(pageErrors.length)throw Error('Browser errors: '+pageErrors.join('; '));
  console.log(JSON.stringify({cliRevision:oracle.revision,preset:oracle.preset,cliSolved:oracle.solved,
   browserSolved,cliExact:nativeExact,browserExact,sameStatePath:browserSolved?equal(found,native):null,
   cliTransitions:native.length,browserTransitions:browserSolved?found.length:null}));
