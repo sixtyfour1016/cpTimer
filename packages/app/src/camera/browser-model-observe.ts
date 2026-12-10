@@ -16,7 +16,7 @@ function letterbox(source:CanvasImageSource, left:number, top:number, width:numb
 
 export async function observeBrowserVideo(
   blob: Blob, startMs: number, stopMs: number,
-  progress: (modelName: string, fraction: number, attempt: number) => void,
+  progress: (modelName: string, fraction: number, attempt: number, source: 'network' | 'cache') => void,
   videoProgress: (fraction: number) => void,
 ): Promise<FrameObservation[]> {
   if (!(await navigator.gpu?.requestAdapter())) throw new Error('WebGPU is unavailable in this browser.');
@@ -30,8 +30,9 @@ export async function observeBrowserVideo(
   ort.env.wasm.numThreads = 1;
   ort.env.wasm.wasmPaths = runtimeRoot;
   const box=await ort.InferenceSession.create(boxBytes!,{executionProviders:['webgpu']});
-  const input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
+  let input: Input | undefined;
   try {
+    input=new Input({source:new BlobSource(blob),formats:ALL_FORMATS});
     const pose=await ort.InferenceSession.create(poseBytes!,{executionProviders:['webgpu']});
     try{
       const track=await input.getPrimaryVideoTrack();
@@ -137,5 +138,5 @@ export async function observeBrowserVideo(
       if(!result.length)throw new Error('No decodable frames in the solve window.');
       return result;
     }finally{await pose.release();}
-  }finally{input.dispose();await box.release();}
+  }finally{try{input?.dispose();}finally{await box.release();}}
 }

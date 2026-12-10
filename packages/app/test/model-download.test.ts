@@ -15,6 +15,24 @@ function response(bytes: Uint8Array, status = 200): Response {
   return new Response(new Blob([bytes.buffer as ArrayBuffer]), { status, headers: { 'content-length': String(bytes.length) } });
 }
 
+function modelFrom(text: string): { model: StockModel; bytes: Uint8Array } {
+  const bytes = new TextEncoder().encode(text);
+  return { bytes, model: { name: 'cache-test.onnx', url: 'https://models.example.invalid/cache-test.onnx', sha256: createHash('sha256').update(bytes).digest('hex'), bytes: bytes.length } };
+}
+
+const entries = new Map<string, Response>();
+const testCache: Cache = {
+  match: async (request) => entries.get(request instanceof Request ? request.url : String(request))?.clone(),
+  put: async (request, value) => { entries.set(request instanceof Request ? request.url : String(request), value.clone()); },
+  delete: async (request) => entries.delete(request instanceof Request ? request.url : String(request)),
+} as Cache;
+
+function enablePersistentCache(overrides: Partial<Cache> = {}): void {
+  entries.clear();
+  vi.stubGlobal('location', { origin: 'https://cptimer.example.test' });
+  vi.stubGlobal('caches', { open: async () => ({ ...testCache, ...overrides }) });
+}
+
 describe('pinned model downloads', () => {
   it("pins the author's exact checkpoint URLs, byte lengths, and SHA-256 digests", () => {
     expect(STOCK_MODELS).toEqual([
@@ -82,6 +100,117 @@ describe('pinned model downloads', () => {
       expect(fetchMock).toHaveBeenCalledTimes(3);
     } finally {
       fetchMock.mockRestore();
+    }
+  });
+
+  it('reuses validated bytes in-page and after a module reload without another upstream GET', async () => {
+    enablePersistentCache();
+    const { model, bytes } = modelFrom('persist across app reload');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(bytes));
+    try {
+      const first = await downloadVerifiedModel(model);
+      const second = await downloadVerifiedModel(model);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(first).toEqual(bytes);
+      expect(second).toEqual(bytes);
+
+      vi.resetModules();
+      const reloaded = await import('../src/camera/model-download.js');
+      await expect(reloaded.downloadVerifiedModel(model)).resolves.toEqual(bytes);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchMock.mockRestore();
+      vi.unstubAllGlobals();
+      entries.clear();
+    }
+  });
+
+  it('deduplicates simultaneous same-page requests', async () => {
+    enablePersistentCache();
+    const { model, bytes } = modelFrom('one request for concurrent reconstructions');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10));
+      return response(bytes);
+    });
+    try {
+      const { downloadVerifiedModel: download } = await import('../src/camera/model-download.js');
+      const [first, second] = await Promise.all([download(model), download(model)]);
+      expect(first).toEqual(bytes);
+      expect(second).toEqual(bytes);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchMock.mockRestore();
+      vi.unstubAllGlobals();
+      entries.clear();
+    }
+  });
+
+  it('discards a corrupt persistent entry and falls back to a verified upstream response', async () => {
+    enablePersistentCache();
+    const { model, bytes } = modelFrom('good checkpoint replaces corruption');
+    const key = `https://cptimer.example.test/__cptimer_verified_models__/${model.sha256}`;
+    entries.set(key, response(new Uint8Array(model.bytes).fill(0x41)));
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(bytes));
+    try {
+      const { downloadVerifiedModel: download } = await import('../src/camera/model-download.js');
+      await expect(download(model)).resolves.toEqual(bytes);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+      expect(entries.get(key)).toBeDefined();
+      expect(new Uint8Array(await entries.get(key)!.arrayBuffer())).toEqual(bytes);
+    } finally {
+      fetchMock.mockRestore();
+      vi.unstubAllGlobals();
+      entries.clear();
+    }
+  });
+
+  it('continues with verified bytes when persistent storage is unavailable or over quota', async () => {
+    const unavailable = modelFrom('storage unavailable');
+    vi.stubGlobal('location', { origin: 'https://cptimer.example.test' });
+    vi.stubGlobal('caches', { open: async () => { throw new Error('storage unavailable'); } });
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(unavailable.bytes));
+    try {
+      const { downloadVerifiedModel: download } = await import('../src/camera/model-download.js');
+      await expect(download(unavailable.model)).resolves.toEqual(unavailable.bytes);
+      expect(fetchMock).toHaveBeenCalledTimes(1);
+    } finally {
+      fetchMock.mockRestore();
+      vi.unstubAllGlobals();
+    }
+
+    enablePersistentCache({ put: async () => { throw new DOMException('quota exceeded', 'QuotaExceededError'); } });
+    const quota = modelFrom('quota exceeded but reconstruction continues');
+    const quotaFetch = vi.spyOn(globalThis, 'fetch').mockResolvedValue(response(quota.bytes));
+    try {
+      const { downloadVerifiedModel: download } = await import('../src/camera/model-download.js');
+      await expect(download(quota.model)).resolves.toEqual(quota.bytes);
+      expect(quotaFetch).toHaveBeenCalledTimes(1);
+    } finally {
+      quotaFetch.mockRestore();
+      vi.unstubAllGlobals();
+      entries.clear();
+    }
+  });
+
+  it('never persists a partial or digest-invalid upstream response', async () => {
+    enablePersistentCache();
+    const { model } = modelFrom('valid bytes expected');
+    const fetchMock = vi.spyOn(globalThis, 'fetch').mockImplementation(async () => response(new TextEncoder().encode('bad bytes')));
+    try {
+      const { downloadVerifiedModel: download } = await import('../src/camera/model-download.js');
+      await expect(download(model)).rejects.toThrow(/after 3 attempts.*Incomplete download|after 3 attempts.*SHA-256 integrity check failed/);
+      expect(entries.size).toBe(0);
+      expect(fetchMock).toHaveBeenCalledTimes(3);
+
+      const digestMismatch = modelFrom('full-size but untrusted response');
+      fetchMock.mockImplementation(async () => response(new Uint8Array(digestMismatch.model.bytes).fill(0x42)));
+      await expect(download(digestMismatch.model)).rejects.toThrow(/after 3 attempts.*SHA-256 integrity check failed/);
+      expect(entries.size).toBe(0);
+      expect(fetchMock).toHaveBeenCalledTimes(6);
+    } finally {
+      fetchMock.mockRestore();
+      vi.unstubAllGlobals();
+      entries.clear();
     }
   });
 });

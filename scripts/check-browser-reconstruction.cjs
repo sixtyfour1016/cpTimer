@@ -55,13 +55,28 @@ const server=spawn('python3',['-m','http.server','38819','--bind','127.0.0.1','-
  const message=await status.textContent();console.log('result',message);
  if(!message.startsWith('Done:'))throw Error(message);
  await Promise.all(modelChecks);
- for(const model of models){const record=modelResponses.get(model.url);if(!record.verified)throw Error('No live, checksum-verified HTTP 200 download observed for '+model.name+'. Responses: '+record.responses+'; errors: '+record.errors.join('; '));}
+ for(const model of models){const record=modelResponses.get(model.url);if(record.verified!==1||record.responses!==1)throw Error('Expected exactly one live, checksum-verified HTTP 200 download for '+model.name+'. Responses: '+record.responses+' verified: '+record.verified+'; errors: '+record.errors.join('; '));}
+ const firstRunGets=new Map(models.map(model=>[model.url,modelResponses.get(model.url).responses]));
+ const rerun=async()=>{
+  const again=p.getByRole('button',{name:'Reconstruct again from video',exact:true});
+  await again.waitFor({state:'visible'});
+  await again.click();
+  await status.waitFor({state:'hidden'});
+  await status.waitFor({state:'visible',timeout:300000});
+  const result=await status.textContent();
+  if(!result.startsWith('Done:'))throw Error(result);
+  await Promise.all(modelChecks);
+  for(const model of models){const record=modelResponses.get(model.url);if(record.responses!==firstRunGets.get(model.url))throw Error('Repeated reconstruction fetched '+model.name+' again ('+record.responses+' total model GETs).');}
+  console.log('repeat reconstruction: no new model GETs');
+ };
+ await rerun();
  if(violations.length)throw Error('Unexpected network requests: '+violations.join(', '));
  await p.reload();await p.getByRole('region',{name:'Solve analysis'}).waitFor({state:'visible'});
  const actual=await p.evaluate(async()=>{const db=await new Promise((res,rej)=>{const r=indexedDB.open('cube-timer');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});const row=await new Promise((res,rej)=>{const r=db.transaction('solves').objectStore('solves').get('release-smoke');r.onsuccess=()=>res(r.result);r.onerror=()=>rej(r.error)});db.close();return row;});
 
  if(actual.reconstruction?.source!=='video'||!actual.cameraPoses?.length)throw Error('Move or tilt data missing after reload.');
  console.log('saved moves',actual.reconstruction.moves.length,'poses',actual.cameraPoses.length);
+ await rerun();
  // Retain family case: lowercase is wide turns, uppercase M/E/S are slices, and suffixes preserve turn amount.
  const moves=actual.reconstruction.moves.map(({move:{family,amount}})=>`${family}${amount===2?'2':amount===-1?"'":''}`);
  const expected=[...reference.inspection_moves,...reference.move_sequence];

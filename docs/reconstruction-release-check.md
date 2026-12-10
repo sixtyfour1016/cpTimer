@@ -12,11 +12,12 @@ npm run test:reconstruction-release
 Install Playwright Chromium on the GPU test runner. Set
 `CPTIMER_PLAYWRIGHT_MODULE` or `CPTIMER_CHROMIUM` to use an existing
 installation. The runner must have network access to the two exact pinned
-GitHub model URLs in `model-download.ts`; the test downloads them live from
-those URLs and independently verifies HTTP 200, byte length, and SHA-256.
-It does not accept a local checkpoint directory, cache, or fixture as a
-substitute. All other non-loopback requests (including every external write)
-are blocked. Missing test inputs, a missing WebGPU adapter, unexpected
+GitHub model URLs in `model-download.ts`; a fresh browser context must fetch
+each URL once and independently verify HTTP 200, byte length, and SHA-256.
+The test then repeats reconstruction in-page and after reload and requires no
+additional model GETs. A local checkpoint directory, cache, or fixture cannot
+substitute for the initial upstream responses. All other non-loopback requests
+(including every external write) are blocked. Missing test inputs, a missing WebGPU adapter, unexpected
 network requests, mismatched state transitions, or missing replay data
 are failures, not skips.
 

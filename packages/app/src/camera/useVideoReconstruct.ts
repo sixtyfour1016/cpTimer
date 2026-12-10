@@ -19,6 +19,7 @@ export type ReconstructStatus =
   | { stage: 'idle' }
   | { stage: 'reading'; solveId: string; fraction: number; queued: number }
   | { stage: 'downloading'; solveId: string; modelName: string; fraction: number; attempt: number; queued: number }
+  | { stage: 'loading-models'; solveId: string; modelName: string; fraction: number; queued: number }
   | { stage: 'decoding'; solveId: string; queued: number }
   | { stage: 'done'; solveId: string; moves: number; solved: boolean; finishPenalty: Penalty | null }
   | { stage: 'failed'; solveId: string; reason: string };
@@ -85,8 +86,12 @@ export function useVideoReconstruct(): VideoReconstruct {
         const { startMs, stopMs } = video.markers;
         setStatus({ stage: 'reading', solveId: job.solveId, fraction: 0, queued });
         const { observeBrowserVideo } = await import('./browser-model-observe.js');
-        const onModelProgress = (modelName: string, fraction: number, attempt: number) => alive.current &&
-          setStatus({ stage: 'downloading', solveId: job.solveId, modelName, fraction, attempt, queued });
+        const onModelProgress = (modelName: string, fraction: number, attempt: number, source: 'network' | 'cache') => {
+          if (!alive.current) return;
+          setStatus(source === 'network'
+            ? { stage: 'downloading', solveId: job.solveId, modelName, fraction, attempt, queued }
+            : { stage: 'loading-models', solveId: job.solveId, modelName, fraction, queued });
+        };
         const onProgress = (fraction: number) => alive.current && setStatus({ stage: 'reading', solveId: job.solveId, fraction, queued });
         const observations = await observeBrowserVideo(
           video.blob,
@@ -162,6 +167,7 @@ export function reconstructNote(s: ReconstructStatus): string | null {
   switch (s.stage) {
     case 'reading': return `Reading video${s.fraction ? ` ${Math.round(100 * s.fraction)}%` : '…'}`;
     case 'downloading': return `Downloading ${s.modelName} (${s.attempt}/3)…${s.fraction ? ` ${Math.round(100 * s.fraction)}%` : ''}`;
+    case 'loading-models': return `Loading verified ${s.modelName}…`;
     case 'decoding': return 'Working out the moves…';
     case 'done': return s.finishPenalty
       ? `Done: ${s.moves} moves. ${s.finishPenalty} from the camera finish check.`
@@ -179,6 +185,9 @@ export function reconstructProgress(r: Pick<VideoReconstruct, 'status' | 'queued
   const s = r.status;
   if (s.stage === 'downloading' && s.solveId === solveId) {
     return s.modelName === 'cube-bbox-640.onnx' ? 0.1 * s.fraction : 0.1 + 0.1 * s.fraction;
+  }
+  if (s.stage === 'loading-models' && s.solveId === solveId) {
+    return s.modelName === 'cube-bbox-640.onnx' ? 0.1 : 0.2;
   }
   if (s.stage === 'reading' && s.solveId === solveId) return 0.2 + 0.65 * s.fraction;
   if (s.stage === 'decoding' && s.solveId === solveId) return 0.9;

@@ -459,7 +459,7 @@ export function SettingsDialog({ open, tab, onTab, onClose, settings, onChange, 
             <>
               {tabTitle('vision')}
               <p className="muted tab-intro">
-                Automatic video reconstruction runs in this browser with WebGPU. Its two pinned model checkpoints download directly from their original public source when reconstruction starts; solve footage stays on this device.
+                Automatic video reconstruction runs in this browser with WebGPU. Its two pinned model checkpoints download directly from their original public source when needed and are cached on this device after verification; solve footage stays here.
                 {LOCAL_VISION_ENABLED && <> Live scramble checking and POV calibration use the optional local cpTimer model service. <VisionServerState /></>}
               </p>
               <Row label="Camera panel" hint="These are also available by right-clicking the Camera panel and choosing Configure.">
