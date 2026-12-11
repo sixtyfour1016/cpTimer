@@ -63,6 +63,7 @@ export function ExportVideoDialog({solve,video,grade,onClose}:{solve:SolveRow;vi
   let canShare=false;try{canShare=Boolean(file&&navigator.canShare?.({files:[file]}));}catch{/* unsupported */}
   const close=()=>{run.current?.abort();onClose();};
   return <Modal open onClose={close} title="Export video" className="export-dialog">
+    <div className="export-content">
     <p>Render an MP4 on this device. Nothing is uploaded.</p>
     {!prepared?<p role="alert">This reconstruction cannot be read. Export is unavailable.</p>:<>
       {prepared.reliability!=='solved'&&<p role="status">{prepared.reliability==='absent'?'No reconstruction: the export shows the timer, without moves or cube.':'The reconstruction does not reach solved. Moves, splits, turn counts and cube are hidden by default.'}</p>}
@@ -107,5 +108,9 @@ export function ExportVideoDialog({solve,video,grade,onClose}:{solve:SolveRow;vi
       {result&&url&&<div className="export-result"><p>Rendered in {result.renderSeconds.toFixed(1)} s · clip {result.duration.toFixed(2)} s · {(result.blob.size/1e6).toFixed(1)} MB · {result.width}×{result.height} · {result.fps} fps · {result.audioIncluded?`${result.audioCodec?.toUpperCase()} audio`:'silent'}</p><a className="button" download={exportFilename(solve)} href={url}>Download MP4</a>{canShare&&<button type="button" onClick={()=>{if(file)void navigator.share({files:[file]}).catch(e=>{if(alive.current&&e?.name!=='AbortError')setError(String(e));});}}>Share</button>}<video controls playsInline src={url} aria-label="Rendered MP4"/></div>}
     </>}
     {error&&<p role="alert">{error}</p>}{saveError&&<p role="alert">{saveError}</p>}
+    </div>
+    <footer className="export-dialog-footer">
+      <button type="button" onClick={close}>Close</button>
+    </footer>
   </Modal>;
 }

@@ -23,7 +23,7 @@ import { SolveAnalysis } from './SolveAnalysis.js';
 import { CuberPovSetup } from './CuberPovSetup.js';
 import { CENTRE_COLOUR, combine, gripOf, poseAt } from '../cube3d/pov.js';
 import { pairColourTags } from './pair-colours.js';
-import { relabelCanonicalPath } from '../camera/canonical-pov.js';
+import { legacyMovesToCanonicalPath, relabelCanonicalPath } from '../camera/canonical-pov.js';
 import './SolveDialog.css';
 const ExportVideoDialog = lazy(() => import('./ExportVideoDialog.js').then(m => ({ default: m.ExportVideoDialog })));
 
@@ -354,8 +354,9 @@ export function SolveDialog(props: Props) {
                 </div>
                 {confirmedGrip ? <p className="muted recon-orient">Cuber POV: {CENTRE_COLOUR[confirmedGrip.top]} up · {CENTRE_COLOUR[confirmedGrip.front]} toward you</p>
                   : orientation && <p className="muted recon-orient">Inferred start: {orientation}</p>}
-                {solve.povRelabelStatus?.mode === 'pose-fallback' && <p className="muted recon-orient" role="status">Pose unavailable for {solve.povRelabelStatus.fallbackMoveIndices.length} move{solve.povRelabelStatus.fallbackMoveIndices.length === 1 ? '' : 's'}; their notation uses the last stable grip.</p>}
+                {(solve.povRelabelStatus?.mode === 'pose-fallback' || solve.povRelabelStatus?.mode === 'legacy-replayed') && solve.povRelabelStatus.fallbackMoveIndices.length > 0 && <p className="muted recon-orient" role="status">Pose unavailable for {solve.povRelabelStatus.fallbackMoveIndices.length} move{solve.povRelabelStatus.fallbackMoveIndices.length === 1 ? '' : 's'}; their notation uses the last stable grip.</p>}
                 {solve.povRelabelStatus?.mode === 'legacy' && <p className="muted recon-orient" role="status">This older reconstruction has no saved canonical transitions. Its existing moves were preserved and could not be relabeled.</p>}
+                {solve.povRelabelStatus?.mode === 'legacy-replayed' && <p className="muted recon-orient" role="status">Relabeled only from the saved move notation, not recovered from video. Historical merging may have removed intermediate turns; those were not reconstructed.</p>}
                 <ul className="recon-list">
                   {reconLines.map((l) => (
                     <li key={l.key} className="recon-line">
@@ -412,16 +413,27 @@ export function SolveDialog(props: Props) {
                 canReconstruct={Boolean(props.onReconstruct) && !props.reconstructBusy && !solve.canonicalVideoPath} onCancel={() => setSetupId(undefined)}
                 onSave={async (q, run) => {
                   let patch: Partial<SolveRow> = { cuberPov: q };
-                  if (solve.reconstruction?.source === 'video' && solve.canonicalVideoPath) {
-                    const presentation = relabelCanonicalPath(solve.scramble, solve.canonicalVideoPath, solve.cameraPoses ?? [], q, solve.povTransform, 0.9, video?.markers.startMs ?? 0);
-                    if (!presentation.replaySolved) throw new Error('The updated POV move sequence did not replay to solved; existing reconstruction was preserved.');
-                    patch = {
-                      ...patch,
-                      reconstruction: { source: 'video', moves: presentation.moves },
-                      povRelabelStatus: { mode: presentation.poseFallbackMoveIndices.length ? 'pose-fallback' : 'current', fallbackMoveIndices: presentation.poseFallbackMoveIndices },
-                    };
-                  } else if (solve.reconstruction?.source === 'video') {
-                    patch = { ...patch, povRelabelStatus: { mode: 'legacy', fallbackMoveIndices: [] } };
+                  if (solve.reconstruction?.source === 'video') {
+                    const canonical = solve.canonicalVideoPath ?? legacyMovesToCanonicalPath(
+                      solve.scramble,
+                      solve.reconstruction.moves,
+                      video.markers.startMs,
+                    )?.path;
+                    if (!canonical) {
+                      patch = { ...patch, povRelabelStatus: { mode: 'legacy', fallbackMoveIndices: [] } };
+                    } else {
+                      const presentation = relabelCanonicalPath(solve.scramble, canonical, solve.cameraPoses ?? [], q, solve.povTransform, 0.9, video.markers.startMs);
+                      if (!presentation.replaySolved) throw new Error('The updated POV move sequence did not replay to solved; existing reconstruction was preserved.');
+                      patch = {
+                        ...patch,
+                        reconstruction: { source: 'video', moves: presentation.moves },
+                        canonicalVideoPath: canonical,
+                        povRelabelStatus: {
+                          mode: canonical.origin === 'saved-legacy-notation' ? 'legacy-replayed' : presentation.poseFallbackMoveIndices.length ? 'pose-fallback' : 'current',
+                          fallbackMoveIndices: presentation.poseFallbackMoveIndices,
+                        },
+                      };
+                    }
                   }
                   if (!(await db.solves.update(solve.id, patch))) throw new Error('Solve no longer exists');
                   setSetupId(undefined);

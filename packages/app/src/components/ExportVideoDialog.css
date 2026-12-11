@@ -1,4 +1,37 @@
-.export-dialog { width: min(940px, 96vw); }
+.export-dialog {
+  box-sizing: border-box;
+  width: min(940px, calc(100vw - 32px - env(safe-area-inset-left) - env(safe-area-inset-right)));
+  max-height: calc(100vh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 24px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.export-dialog .modal-body {
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  max-height: calc(100vh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  max-height: calc(100dvh - 26px - env(safe-area-inset-top) - env(safe-area-inset-bottom));
+  overflow: hidden;
+}
+.export-dialog .modal-header { flex: 0 0 auto; }
+.export-dialog .modal-header > .icon-button { min-width: 48px; min-height: 48px; }
+.export-dialog .export-content {
+  flex: 1 1 auto;
+  min-height: 0;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  -webkit-overflow-scrolling: touch;
+}
+.export-dialog-footer {
+  flex: 0 0 auto;
+  display: flex;
+  justify-content: flex-end;
+  margin-top: 12px;
+  padding-top: 12px;
+  padding-bottom: env(safe-area-inset-bottom);
+  border-top: 1px solid var(--border);
+}
+.export-dialog-footer button { min-width: 84px; min-height: 48px; }
 .export-dialog .export-options { border: 0; padding: 0; margin: 16px 0; display: flex; flex-wrap: wrap; align-items: center; gap: 14px 24px; }
 .export-options label { display: flex; gap: 8px; align-items: center; }
 .export-options small { flex-basis: 100%; color: var(--muted); }

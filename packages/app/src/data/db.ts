@@ -23,10 +23,10 @@ export type SolveRow = Solve & FinishPenaltyFields & {
   cameraPoses?: PoseSample[];
   /** A snapshot for this solve; null means this recording was not calibrated. */
   povTransform?: Orientation | null;
-  /** Fixed-frame transitions from the video search, kept immutable across POV relabels. */
+  /** Fixed-frame transitions from search or exact replay of saved legacy video notation. */
   canonicalVideoPath?: CanonicalVideoPath;
   /** Whether displayed video notation had to carry a grip where pose evidence was absent. */
-  povRelabelStatus?: { mode: 'current' | 'pose-fallback' | 'legacy'; fallbackMoveIndices: number[] };
+  povRelabelStatus?: { mode: 'current' | 'pose-fallback' | 'legacy' | 'legacy-replayed'; fallbackMoveIndices: number[] };
   /** Sparse normalised cube boxes from the camera fitter, for optional export reframing. */
   cameraTrack?: CameraBoxSample[];
 };

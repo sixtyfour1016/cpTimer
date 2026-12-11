@@ -1,6 +1,6 @@
 import { FACES, type Face, type Move, type MoveFamily, type TimedMove } from '@cube/contracts';
-import { applyMoves, isSolved } from '@cube/engine';
-import { CAM, cameraTimeline, type DecodeOutput } from '@cube/decoder';
+import { applyMoves, fromFacelets, invertAlg, isRotation, isSolved, orientationOf, ROTATIONS } from '@cube/engine';
+import { CAM, algSteps, cameraTimeline, type DecodeOutput } from '@cube/decoder';
 import { scrambledFacelets } from '@cube/timer';
 import { DEFAULT_START, gripPose, nearestGrip, poseAt, regripTime, type Orientation, type PoseSample } from '../cube3d/pov.js';
 import { solvePovTrack } from './camera-pose-track.js';
@@ -13,6 +13,12 @@ export interface CanonicalVideoPath {
   solved: boolean;
   /** The best known hold when the solve was originally reconstructed. */
   startGrip: number;
+  /** This path is derived only from saved pre-canonical notation; older merge losses are unrecoverable. */
+  origin?: 'saved-legacy-notation';
+  /** Original confidence for each fixed-frame transition recovered from legacy timed notation. */
+  legacyConfidence?: number[];
+  /** Exact timer-relative start/end times for each recovered fixed-frame transition. */
+  legacyIntervalsMs?: { startMs: number; endMs: number }[];
 }
 
 export interface RelabeledCanonicalPath {
@@ -54,6 +60,88 @@ export function relabelMoveAcrossGrips(move: Move, fromGrip: number, toGrip: num
   const sourceFace = (isWide ? family.toUpperCase() : family) as Face;
   const targetFace = localFaceFor(faceAt(sourceFace, fromGrip), toGrip);
   return { family: (isWide ? targetFace.toLowerCase() : targetFace) as MoveFamily, amount: move.amount };
+}
+
+/**
+ * Recover only the transitions still present in a pre-canonical saved notation path.
+ * Legacy frame rotations are removed by replaying their inverse against the exact centre map;
+ * every retained turn must match the normalized replay state one transition at a time.
+ * No video, model, or search code is involved. Historical same-face merges cannot be undone.
+ */
+export function legacyMovesToCanonicalPath(
+  scramble: string,
+  legacyMoves: readonly TimedMove[],
+  startMs: number,
+): { path: CanonicalVideoPath } | null {
+  if (!Number.isFinite(startMs) || startMs < 0 || !legacyMoves.length) return null;
+  try {
+    const initial = scrambledFacelets(scramble);
+    const initialOrientation = orientationOf(fromFacelets(initial));
+    if (initialOrientation.up !== 'U' || initialOrientation.front !== 'F') return null;
+
+    let replay = initial;
+    let normalized = initial;
+    let grip = 0;
+    let startGrip = 0;
+    let leading = true;
+    let previousEndMs = -Infinity;
+    const moves: DecodeOutput['moves'] = [];
+    const legacyConfidence: number[] = [];
+    const legacyIntervalsMs: { startMs: number; endMs: number }[] = [];
+    const states = [initial];
+
+    const normalizedReplay = (state: string, currentGrip: number) => {
+      const rotation = ROTATIONS[currentGrip];
+      if (!rotation) throw new Error('Unknown cube frame');
+      return applyMoves(state, invertAlg(rotation.moves));
+    };
+    const gripFor = (state: string) => {
+      const orientation = orientationOf(fromFacelets(state));
+      return ROTATIONS.findIndex(({ state: rotated }) => {
+        const candidate = orientationOf(rotated);
+        return candidate.up === orientation.up && candidate.front === orientation.front;
+      });
+    };
+
+    for (const timed of legacyMoves) {
+      const { move, endMs } = timed;
+      if (!Number.isFinite(endMs) || endMs < previousEndMs || !Number.isFinite(timed.startMs) || timed.startMs > endMs || !Number.isFinite(startMs + endMs)) return null;
+      if (!move || ![1, -1, 2].includes(move.amount) || !['U', 'R', 'F', 'D', 'L', 'B', 'u', 'r', 'f', 'd', 'l', 'b', 'M', 'E', 'S', 'x', 'y', 'z'].includes(move.family)) return null;
+      previousEndMs = endMs;
+      replay = applyMoves(replay, [move]);
+      if (isRotation(move)) {
+        if (endMs < 0 && !leading) return null;
+        grip = gripFor(replay);
+        if (grip < 0) return null;
+        const nextNormalized = normalizedReplay(replay, grip);
+        if (nextNormalized !== normalized) return null;
+        if (leading) startGrip = grip;
+      } else {
+        if (endMs < 0 || timed.startMs < 0) return null;
+        leading = false;
+        const nextGrip = gripFor(replay);
+        if (nextGrip < 0) return null;
+        const nextNormalized = normalizedReplay(replay, nextGrip);
+        const fixedMoves = (algSteps([move])[0] ?? []).map((part) => relabelMoveAcrossGrips(part, grip, 0));
+        if (!fixedMoves.length) return null;
+        let check = normalized;
+        for (const fixedMove of fixedMoves) {
+          check = applyMoves(check, [fixedMove]);
+          moves.push({ move: fixedMove, tMs: startMs + endMs, rot: grip });
+          legacyConfidence.push(Number.isFinite(timed.confidence) && timed.confidence >= 0 && timed.confidence <= 1 ? timed.confidence : 0.9);
+          legacyIntervalsMs.push({ startMs: timed.startMs, endMs });
+          states.push(check);
+        }
+        if (check !== nextNormalized) return null;
+        normalized = nextNormalized;
+        grip = nextGrip;
+      }
+    }
+    if (!moves.length || !isSolved(replay) || !isSolved(normalized)) return null;
+    return { path: { moves, states, solved: true, startGrip, origin: 'saved-legacy-notation', legacyConfidence, legacyIntervalsMs } };
+  } catch {
+    return null;
+  }
 }
 
 const gripClose = (q: Orientation, grip: number) => {
@@ -135,14 +223,19 @@ export function relabelCanonicalPath(
     const t = discreteRegripTime(track, lo - startMs, hi - startMs, from, to);
     return t === undefined ? undefined : startMs + t;
   }, false);
+  let transitionIndex = 0;
   const timed: TimedMove[] = timeline.map(({ move, tMs, rotation }) => {
     const relativeMs = tMs - startMs;
+    const index = rotation ? undefined : transitionIndex++;
+    const interval = index === undefined ? undefined : canonical.legacyIntervalsMs?.[index];
+    const moveConfidence = index === undefined ? confidence : canonical.legacyConfidence?.[index] ?? confidence;
     if (rotation) {
       const t = relativeMs < 0 ? -1 : Math.round(relativeMs);
-      return { move, startMs: t, endMs: t, confidence };
+      return { move, startMs: t, endMs: t, confidence: moveConfidence };
     }
-    const endMs = Math.max(0, Math.round(relativeMs));
-    return { move, startMs: Math.max(0, endMs - 80), endMs, confidence };
+    const endMs = interval?.endMs ?? Math.max(0, Math.round(relativeMs));
+    const moveStartMs = interval?.startMs ?? Math.max(0, endMs - 80);
+    return { move, startMs: moveStartMs, endMs, confidence: moveConfidence };
   });
   let replaySolved = false;
   try { replaySolved = isSolved(applyMoves(scrambledFacelets(scramble), timed.map(({ move }) => move))); }

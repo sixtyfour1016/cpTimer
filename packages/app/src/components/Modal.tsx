@@ -29,6 +29,12 @@ export function Modal({ open, onClose, title, hideTitle, className, children }: 
       ref={ref}
       className={`modal ${className ?? ''}`}
       aria-label={title}
+      onKeyDown={(event) => {
+        if (event.key !== 'Escape') return;
+        event.preventDefault();
+        event.stopPropagation();
+        onClose();
+      }}
       onClose={onClose}
       onClick={(e) => e.target === ref.current && onClose()}
     >
