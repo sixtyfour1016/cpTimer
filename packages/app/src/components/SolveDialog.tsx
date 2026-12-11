@@ -2,6 +2,7 @@ import { lazy, Suspense, useEffect, useLayoutEffect, useMemo, useRef, useState }
 import { useLiveQuery } from 'dexie-react-hooks';
 import { analyse, splitAtPickup, stepCase, stepLabel, toSolveRecord, type Step, type StepAverage } from '@cube/coach';
 import { applyMoves } from '@cube/engine';
+import type { Move } from '@cube/contracts';
 import { formatMs, formatResult, type EventId, type Penalty, type Reconstruction } from '@cube/timer';
 import { GradeIndicator } from './GradeBadge.js';
 import type { GradeResult } from './solve-grade.js';
@@ -9,7 +10,8 @@ import { db, type SolveRow } from '../data/db.js';
 import { SolveVideo } from '../camera/SolveVideo.js';
 import { StandaloneReconstructionImport } from '../camera/StandaloneReconstructionImport.js';
 import type { PreviewMode } from '../data/settings.js';
-import { moveText, type WideMoves } from '../notation.js';
+import { type WideMoves } from '../notation.js';
+import { reconstructionMoveTokens } from './reconstruction-display.js';
 import { describeSetup, findModel } from '../gear/catalogue.js';
 import { describeLubeList, readLubes, withLubes } from '../gear/lubes.js';
 import { useLubes } from '../gear/lubes-store.js';
@@ -94,16 +96,16 @@ function buildReconLines(
   const pairTags = pairColourTags(record, steps);
   const sorted = [...displayMoves].sort((a, b) => a.startMs - b.startMs);
   const lines: ReconLine[] = [];
-  if(inspection.length)lines.push({key:'inspection',label:'Inspection',moves:inspection.map(m=>moveText(m.move,wide)).join(' ')});
+  if(inspection.length)lines.push({key:'inspection',label:'Inspection',moves:reconstructionMoveTokens(inspection.map(m=>m.move), wide).join(' ')});
   if (steps.length === 0) {
-    const rest = sorted.map((m) => moveText(m.move, wide));
+    const rest = reconstructionMoveTokens(sorted.map((m) => m.move), wide);
     if (rest.length) lines.push({ key: 'moves', label: 'Moves', moves: rest.join(' ') });
     return lines;
   }
-  const groups: string[][] = steps.map(() => []);
+  const groups: Move[][] = steps.map(() => []);
   for (const tm of sorted) {
     const found = steps.findIndex((s) => s.endMs >= tm.endMs);
-    groups[found === -1 ? steps.length - 1 : found]!.push(moveText(tm.move, wide));
+    groups[found === -1 ? steps.length - 1 : found]!.push(tm.move);
   }
   steps.forEach((s, i) => {
     lines.push({
@@ -111,7 +113,7 @@ function buildReconLines(
       label: stepLabel(s),
       tag: pairTags.get(i) ?? stepCase(s),
       seconds: (s.endMs - s.startMs) / 1000,
-      moves: groups[i]!.join(' '),
+      moves: reconstructionMoveTokens(groups[i]!, wide).join(' '),
     });
   });
   return lines;
