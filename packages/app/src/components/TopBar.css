@@ -246,9 +246,8 @@ html[data-style='classic'] .brand-name {
 
 /* ---- narrower screens ------------------------------------------------------ */
 
-/* Pages as icons, the search as an icon. */
+/* Keep labelled pages visible; collapse only Search to its icon. */
 @media (max-width: 1180px) {
-  .nav-label,
   .search-label,
   .topbar-search kbd {
     display: none;
@@ -293,6 +292,11 @@ html[data-style='classic'] .brand-name {
   }
   .nav-link[aria-current='page']::after {
     bottom: -9px;
+  }
+  .nav-link {
+    min-height: 44px;
+    padding-inline: 8px;
+    font-size: 13px;
   }
 
   .topbar .select-trigger {

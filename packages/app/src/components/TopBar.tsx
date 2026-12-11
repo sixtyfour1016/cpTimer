@@ -69,6 +69,9 @@ interface Props {
   onAppearance: () => void;
   /** The home page's address, for the logo link. */
   homeHref: string;
+  trainerHref: string;
+  profileHref: string;
+  view: View;
 
   /** Whether the layout editor is open; undefined where there is no layout to edit (other views, phones). */
   layoutEditing?: boolean;
@@ -92,6 +95,9 @@ export function TopBar({
   onSettings,
   onAppearance,
   homeHref,
+  trainerHref,
+  profileHref,
+  view,
 
   layoutEditing,
   onEditLayout,
@@ -115,7 +121,14 @@ export function TopBar({
           <img className="brand-mark" src="/icon.svg" alt="" />
           <span className="brand-name">cpTimer</span>
         </a>
-
+        <div className="nav-links">
+          <a className="nav-link" href={trainerHref} aria-current={view === 'trainer' ? 'page' : undefined}>
+            <span className="nav-label">Trainer</span>
+          </a>
+          <a className="nav-link" href={profileHref} aria-current={view === 'insights' ? 'page' : undefined}>
+            <span className="nav-label">Profile</span>
+          </a>
+        </div>
       </nav>
 
       <div className="topbar-controls" hidden={!pickers}>

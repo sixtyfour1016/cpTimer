@@ -963,6 +963,9 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
         onSettings={() => setSettingsTab('timer')}
         onAppearance={() => setSettingsTab('appearance')}
         homeHref={pathFor('timer')}
+        trainerHref={pathFor('trainer')}
+        profileHref={pathFor('insights')}
+        view={view}
         layoutEditing={view === 'timer' && !stacked ? layoutEditing : undefined}
         onEditLayout={() => setEditingLayout(!layoutEditing)}
       />
