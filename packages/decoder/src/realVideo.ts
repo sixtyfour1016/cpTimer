@@ -166,7 +166,7 @@ export function aufLeftAtStop(out: DecodeOutput, stopMs: number, observations: F
 const AUF_CHECK_MS = 300;
 const AUF_MARGIN = 4;
 
-export function cameraTimeline(out: DecodeOutput, startMs = 0, grips?: { start: number; moves: number[] }, regripAt?: (lo: number, hi: number, from: number, to: number) => number | undefined): { move: Move; tMs: number; rotation: boolean }[] {
+export function cameraTimeline(out: DecodeOutput, startMs = 0, grips?: { start: number; moves: number[] }, regripAt?: (lo: number, hi: number, from: number, to: number) => number | undefined, merge = true): { move: Move; tMs: number; rotation: boolean }[] {
   const res: { move: Move; tMs: number; rotation: boolean }[] = [];
   if (!out.moves.length) return res;
   const ll = out.lastLayer;
@@ -195,7 +195,7 @@ export function cameraTimeline(out: DecodeOutput, startMs = 0, grips?: { start: 
     prevT = m.tMs;
   });
   if (ll && !lastLayerEmitted) ll.shown.forEach((move, j) => res.push({ move, tMs: ll.shownTimes[j]!, rotation: isRotation(move) }));
-  return mergeRepeats(res);
+  return merge ? mergeRepeats(res) : res;
 }
 
 /**

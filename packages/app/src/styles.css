@@ -948,6 +948,13 @@ td {
   font-variant-numeric: tabular-nums;
 }
 
+.solve-time .grade-status {
+  max-width: 120px;
+  color: var(--muted);
+  font: 500 12px/1.2 var(--font-ui, system-ui, sans-serif);
+  text-align: center;
+}
+
 .solve-grade-badge {
   width: 1.65em;
   height: 1.29em;

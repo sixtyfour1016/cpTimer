@@ -6,6 +6,8 @@ import type { CubeRow } from '../gear/types.js';
 import type { SolveRow } from '../data/db.js';
 import type { ListColumn, TimesOptions } from '../layout/panel-options.js';
 import { ContextMenu, type ContextMenuEntry } from './ContextMenu.js';
+import { GradeIndicator } from './GradeBadge.js';
+import { gradeSessionSolves, type GradeResult } from './solve-grade.js';
 import { WINDOW_STEP, growWindow, visibleIndices } from './times-model.js';
 import './TimesList.css';
 
@@ -57,6 +59,10 @@ export function TimesList({ event, solves, rolling, summary, decimals, onOpen, o
   const firstId = solves[0]?.id;
   useEffect(() => setShown(WINDOW_STEP), [event, newestFirst, firstId]);
   const total = solves.length;
+  const visible = useMemo(() => visibleIndices(total, shown, newestFirst), [total, shown, newestFirst]);
+  const { indices, remaining } = visible;
+  const gradeCandidateIds = useMemo(() => new Set(indices.map((i) => solves[i]!.id)), [indices, solves]);
+  const gradeById = useMemo(() => event === '333' ? gradeSessionSolves(solves, gradeCandidateIds) : new Map<string, GradeResult>(), [event, solves, gradeCandidateIds]);
   // Load more as the end of the list nears the visible area.
   useEffect(() => {
     const el = sentinel.current;
@@ -77,7 +83,6 @@ export function TimesList({ event, solves, rolling, summary, decimals, onOpen, o
     if (press.current) window.clearTimeout(press.current.timer);
     press.current = null;
   };
-  const { indices, remaining } = visibleIndices(total, shown, newestFirst);
   const avg = (ms: number | undefined) => formatMs(ms ?? NaN, { decimals, mode: 'round' });
 
   if (loading && solves.length === 0) {
@@ -166,6 +171,7 @@ export function TimesList({ event, solves, rolling, summary, decimals, onOpen, o
           )}
           {solve.comment && <span className="has-comment" title={solve.comment} aria-label="has a comment" />}
           </span>
+          {gradeById?.get(solve.id) && <GradeIndicator result={gradeById.get(solve.id)!} compact />}
           {(() => {
             const p = reconstructProgress?.(solve.id);
             if (p === null || p === undefined) return null;

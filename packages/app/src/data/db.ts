@@ -10,6 +10,7 @@ import type { CaseRecord, SheetEntry } from '@cube/trainer';
 import type { VideoMarkers } from '../camera/recording.js';
 import type { FinishPenaltyFields } from '../camera/finish-penalty.js';
 import type { Orientation, PoseSample } from '../cube3d/pov.js';
+import type { CanonicalVideoPath } from '../camera/canonical-pov.js';
 import type { CubeRow, LubeRow } from '../gear/types.js';
 import { withDefaults, type Settings } from './settings.js';
 
@@ -22,6 +23,10 @@ export type SolveRow = Solve & FinishPenaltyFields & {
   cameraPoses?: PoseSample[];
   /** A snapshot for this solve; null means this recording was not calibrated. */
   povTransform?: Orientation | null;
+  /** Fixed-frame transitions from the video search, kept immutable across POV relabels. */
+  canonicalVideoPath?: CanonicalVideoPath;
+  /** Whether displayed video notation had to carry a grip where pose evidence was absent. */
+  povRelabelStatus?: { mode: 'current' | 'pose-fallback' | 'legacy'; fallbackMoveIndices: number[] };
   /** Sparse normalised cube boxes from the camera fitter, for optional export reframing. */
   cameraTrack?: CameraBoxSample[];
 };

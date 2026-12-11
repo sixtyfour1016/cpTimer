@@ -47,6 +47,23 @@
   font-size: 12px;
 }
 
+/* Compact personal rank/status keeps the solve's state visible in narrow Times rows. */
+.times .solve-grade-badge {
+  width: 18px;
+  height: 14px;
+  vertical-align: middle;
+  flex: none;
+}
+.times .grade-status--compact {
+  display: inline-block;
+  max-width: 76px;
+  margin-left: 5px;
+  color: var(--muted);
+  font: 500 10px/1.1 var(--font-ui, system-ui, sans-serif);
+  white-space: normal;
+  vertical-align: middle;
+}
+
 .times-sentinel {
   height: 1px;
 }

@@ -1,6 +1,25 @@
 import { useId } from 'react';
 import { gradeBadge } from './grade-badge.js';
-import type { SolveGrade } from './solve-grade.js';
+import type { GradeResult, SolveGrade } from './solve-grade.js';
+
+const STATUS_LABEL:Record<Exclude<GradeResult['status'],'ranked'>,string>={
+  unreconstructed:'Not reconstructed',
+  unverified:'Unverified reconstruction',
+  'rank-unavailable':'Reconstructed · rank unavailable',
+  ineligible:'Not ranked',
+};
+const COMPACT_STATUS_LABEL:Partial<Record<Exclude<GradeResult['status'],'ranked'>,string>>={
+  unverified:'Unverified',
+  'rank-unavailable':'Rank unavailable',
+};
+
+export function GradeIndicator({result,compact=false}:{result:GradeResult;compact?:boolean}) {
+  if(result.grade)return <GradeBadge grade={result.grade}/>;
+  const label=STATUS_LABEL[result.status as Exclude<GradeResult['status'],'ranked'>];
+  if(!label)return null;
+  const visible=compact?COMPACT_STATUS_LABEL[result.status as Exclude<GradeResult['status'],'ranked'>]??label:label;
+  return <span className={`grade-status${compact?' grade-status--compact':''}`} role="status" aria-label={label} title={label}>{visible}</span>;
+}
 
 export function GradeBadge({ grade }: { grade: SolveGrade }) {
   const id = useId();

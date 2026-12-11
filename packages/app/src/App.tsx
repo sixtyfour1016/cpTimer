@@ -71,6 +71,7 @@ import { TimerDisplay } from './components/TimerDisplay.js';
 import { TypedEntry } from './components/TypedEntry.js';
 import { StatsPanel } from './components/StatsPanel.js';
 import { TimesList } from './components/TimesList.js';
+import { gradeSessionSolves } from './components/solve-grade.js';
 import { Histogram, TrendChart } from './components/Charts.js';
 import { SolveDialog } from './components/SolveDialog.js';
 import { useSolveRoute } from './hooks/useSolveRoute.js';
@@ -933,6 +934,9 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
 
   const openSolve = openId === null ? -1 : solves.findIndex((s) => s.id === openId);
   const opened = openSolve < 0 ? null : (solves[openSolve] ?? null);
+  const openedGrade = useMemo(() => opened && event === '333'
+    ? gradeSessionSolves(solves, new Set([opened.id])).get(opened.id)
+    : undefined, [opened, event, solves]);
   const setOpenSolve = (index: number) => setOpenId(solves[index]?.id ?? null);
   // The open solve was deleted (or the session changed): close the dialog.
   useEffect(() => {
@@ -1141,6 +1145,7 @@ function Workspace({ settings, update, sessions, session }: WorkspaceProps) {
 
       <SolveDialog
         solve={opened}
+        personalGrade={openedGrade}
         number={openSolve + 1}
         event={event}
         previewMode={settings.preview}

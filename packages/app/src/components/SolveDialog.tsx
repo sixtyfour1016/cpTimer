@@ -3,9 +3,8 @@ import { useLiveQuery } from 'dexie-react-hooks';
 import { analyse, splitAtPickup, stepCase, stepLabel, toSolveRecord, type Step, type StepAverage } from '@cube/coach';
 import { applyMoves } from '@cube/engine';
 import { formatMs, formatResult, type EventId, type Penalty, type Reconstruction } from '@cube/timer';
-import Dexie from 'dexie';
-import { canGradeSolve,gradePersonalSolve } from './solve-grade.js';
-import { GradeBadge } from './GradeBadge.js';
+import { GradeIndicator } from './GradeBadge.js';
+import type { GradeResult } from './solve-grade.js';
 import { db, type SolveRow } from '../data/db.js';
 import { SolveVideo } from '../camera/SolveVideo.js';
 import { StandaloneReconstructionImport } from '../camera/StandaloneReconstructionImport.js';
@@ -24,6 +23,7 @@ import { SolveAnalysis } from './SolveAnalysis.js';
 import { CuberPovSetup } from './CuberPovSetup.js';
 import { CENTRE_COLOUR, combine, gripOf, poseAt } from '../cube3d/pov.js';
 import { pairColourTags } from './pair-colours.js';
+import { relabelCanonicalPath } from '../camera/canonical-pov.js';
 import './SolveDialog.css';
 const ExportVideoDialog = lazy(() => import('./ExportVideoDialog.js').then(m => ({ default: m.ExportVideoDialog })));
 
@@ -31,6 +31,7 @@ interface Props {
   /** How wide turns are written (settings). */
   wideMoves?: WideMoves;
   solve: SolveRow | null;
+  personalGrade?: GradeResult;
   number: number;
   event: EventId;
   previewMode: PreviewMode;
@@ -168,15 +169,7 @@ export function SolveDialog(props: Props) {
   } = props;
   const reconstructed = solve?.reconstruction ? { ...solve, reconstruction: solve.reconstruction } : null;
   const video = useLiveQuery(() => (solve ? db.videos.get(solve.id) : undefined), [solve?.id]);
-  const eligibleForGrade=event==='333'&&solve&&canGradeSolve(solve);
-  const gradeHistory=useLiveQuery<SolveRow[]|undefined>(()=>{
-    if(!solve||!eligibleForGrade) return undefined;
-    return db.solves.where('[sessionId+finishedAt]')
-      .between([solve.sessionId,Dexie.minKey],[solve.sessionId,solve.finishedAt],true,false)
-      .reverse().filter(row=>row.reconstruction?.source===solve.reconstruction?.source&&canGradeSolve(row))
-      .limit(150).toArray();
-  },[solve?.sessionId,solve?.finishedAt,solve?.reconstruction?.source,eligibleForGrade]);
-  const gradeResult=useMemo(()=>solve&&gradeHistory?gradePersonalSolve(solve,gradeHistory):undefined,[solve,gradeHistory]);
+  const gradeResult=props.personalGrade;
   const [setupId, setSetupId] = useState<string>();
   const [exportId, setExportId] = useState<string>();
   const settingPov = solve !== null && setupId === solve.id;
@@ -277,7 +270,7 @@ export function SolveDialog(props: Props) {
               </button>
               <div className="solve-time">
                 <span>{formatResult(solve, { decimals })}</span>
-                {gradeResult?.grade && <GradeBadge grade={gradeResult.grade} />}
+                {gradeResult && <GradeIndicator result={gradeResult} />}
               </div>
               <button
                 type="button"
@@ -361,6 +354,8 @@ export function SolveDialog(props: Props) {
                 </div>
                 {confirmedGrip ? <p className="muted recon-orient">Cuber POV: {CENTRE_COLOUR[confirmedGrip.top]} up · {CENTRE_COLOUR[confirmedGrip.front]} toward you</p>
                   : orientation && <p className="muted recon-orient">Inferred start: {orientation}</p>}
+                {solve.povRelabelStatus?.mode === 'pose-fallback' && <p className="muted recon-orient" role="status">Pose unavailable for {solve.povRelabelStatus.fallbackMoveIndices.length} move{solve.povRelabelStatus.fallbackMoveIndices.length === 1 ? '' : 's'}; their notation uses the last stable grip.</p>}
+                {solve.povRelabelStatus?.mode === 'legacy' && <p className="muted recon-orient" role="status">This older reconstruction has no saved canonical transitions. Its existing moves were preserved and could not be relabeled.</p>}
                 <ul className="recon-list">
                   {reconLines.map((l) => (
                     <li key={l.key} className="recon-line">
@@ -414,9 +409,21 @@ export function SolveDialog(props: Props) {
             )}
             {video && settingPov ? (
               <CuberPovSetup key={solve.id} video={video} scramble={solve.scramble} initial={startPose} appearance={cube}
-                canReconstruct={Boolean(props.onReconstruct) && !props.reconstructBusy} onCancel={() => setSetupId(undefined)}
+                canReconstruct={Boolean(props.onReconstruct) && !props.reconstructBusy && !solve.canonicalVideoPath} onCancel={() => setSetupId(undefined)}
                 onSave={async (q, run) => {
-                  if (!(await db.solves.update(solve.id, { cuberPov: q }))) throw new Error('Solve no longer exists');
+                  let patch: Partial<SolveRow> = { cuberPov: q };
+                  if (solve.reconstruction?.source === 'video' && solve.canonicalVideoPath) {
+                    const presentation = relabelCanonicalPath(solve.scramble, solve.canonicalVideoPath, solve.cameraPoses ?? [], q, solve.povTransform, 0.9, video?.markers.startMs ?? 0);
+                    if (!presentation.replaySolved) throw new Error('The updated POV move sequence did not replay to solved; existing reconstruction was preserved.');
+                    patch = {
+                      ...patch,
+                      reconstruction: { source: 'video', moves: presentation.moves },
+                      povRelabelStatus: { mode: presentation.poseFallbackMoveIndices.length ? 'pose-fallback' : 'current', fallbackMoveIndices: presentation.poseFallbackMoveIndices },
+                    };
+                  } else if (solve.reconstruction?.source === 'video') {
+                    patch = { ...patch, povRelabelStatus: { mode: 'legacy', fallbackMoveIndices: [] } };
+                  }
+                  if (!(await db.solves.update(solve.id, patch))) throw new Error('Solve no longer exists');
                   setSetupId(undefined);
                   if (run) startReconstruction();
                 }} />

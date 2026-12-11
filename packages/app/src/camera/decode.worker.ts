@@ -6,6 +6,7 @@ import { cameraTimeline, startGripFor, decodeRealVideo, decodeFastVideo, gripsFo
 import { classifyFinish, FINISH_GRACE_MS } from './finish-penalty.js';
 import { alignTrack, DEFAULT_START, gripPose, nearestGrip, poseAt, regripTime, type Orientation, type PoseSample } from '../cube3d/pov.js';
 import { cameraPoseTrack, projectCuberTrack, solvePovTrack, stablePoseGrip } from './camera-pose-track.js';
+import type { DecodeOutput } from '@cube/decoder';
 
 export interface DecodeRequest {
   observations: FrameObservation[];
@@ -21,7 +22,7 @@ export interface DecodeRequest {
   povTransform?: Orientation;
 }
 
-export type DecodeReply = { ok: true; moves: { move: import('@cube/contracts').Move; tMs: number; rotation: boolean }[]; solved: boolean; cameraPoses: PoseSample[]; finish: Penalty | null } | { ok: false; error: string };
+export type DecodeReply = { ok: true; moves: { move: import('@cube/contracts').Move; tMs: number; rotation: boolean }[]; solved: boolean; searchSolved: boolean; cameraPoses: PoseSample[]; canonical: { moves: DecodeOutput['moves']; states: string[]; lastLayer?: DecodeOutput['lastLayer']; solved: boolean; startGrip: number }; finish: Penalty | null } | { ok: false; error: string };
 
 export function replayMovesSolve(scramble: string, moves: readonly Move[]): boolean {
   try { return isSolved(applyMoves(scrambledFacelets(scramble), moves)); }
@@ -63,7 +64,7 @@ export function decodeVideoRequest({ observations, scramble, startMs, stopMs, ow
     });
     const beforeFinish = out.moves.filter((m) => m.tMs < stopMs - 300).length;
     const finish = classifyFinish(observations, stopMs, out.states.slice(beforeFinish));
-    return { ok: true, moves, cameraPoses, solved: out.solved && replayMovesSolve(scramble, moves.map((m) => m.move)), finish };
+    return { ok: true, moves, cameraPoses, canonical: { moves: out.moves, states: out.states, ...(out.lastLayer ? { lastLayer: out.lastLayer } : {}), solved: out.solved, startGrip: initial ?? grips.start }, solved: out.solved && replayMovesSolve(scramble, moves.map((m) => m.move)), searchSolved: out.solved, finish };
   } catch (err) {
     return { ok: false, error: String(err) };
   }
