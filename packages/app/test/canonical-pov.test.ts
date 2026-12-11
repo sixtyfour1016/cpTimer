@@ -7,7 +7,7 @@ import type { SolveRow } from '../src/data/db.js';
 import { endCardRows, prepareContent } from '../src/share/content.js';
 import { stateAt } from '../src/cube3d/state.js';
 import { gripPose, mix, nearestGrip, type PoseSample } from '../src/cube3d/pov.js';
-import { relabelCanonicalPath, relabelMoveAcrossGrips, type CanonicalVideoPath } from '../src/camera/canonical-pov.js';
+import { legacyMovesToCanonicalPath, relabelCanonicalPath, relabelMoveAcrossGrips, type CanonicalVideoPath } from '../src/camera/canonical-pov.js';
 import { replayMovesSolve } from '../src/camera/decode.worker.js';
 
 const scramble = 'R U F2';
@@ -109,6 +109,72 @@ describe('canonical POV relabeling', () => {
     expect(turnIndex).toBe(alg.length);
   });
 
+  it('prefers the standard E algorithm for the exact saved E transitions only while pose is weak', () => {
+    const nonstandardBody = parseAlg("R B' R' F R B R' F' R B R' F R B' R' F'");
+    expect(statesEqual(applyMoves(solvedState(), nonstandardBody), applyMoves(solvedState(), parseAlg(PLL_ALGS.E!)))).toBe(true);
+    const alg = [{ family: 'U', amount: -1 } as const, ...nonstandardBody];
+    const times = alg.map((_, i) => (i + 1) * 100);
+    const scramble = formatAlg(invertAlg(alg));
+    const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(alg))]);
+    const path: CanonicalVideoPath = {
+      moves: alg.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })), states, solved: true, startGrip: 0,
+      lastLayer: { from: 1, view: 0, oll: 'OLL skip', pll: 'E-perm', shown: nonstandardBody, shownTimes: times.slice(1) },
+    };
+
+    const weak = relabelCanonicalPath(scramble, path, [], gripPose(0), null);
+    expect(weak.notationInferred).toBe(true);
+    expect(notation(weak.notationMoves!.filter(({ endMs }) => endMs >= 0))).toBe(`U' ${PLL_ALGS.E}`);
+    expect(weak.moves.map(({ endMs }) => endMs)).toEqual(times);
+    expect(weak.canonicalTimesMs).toEqual(times);
+    expect(weak.replaySolved).toBe(true);
+
+    const sparseNoisy: PoseSample[] = [pose(0, 0), { tMs: 850, q: mix(gripPose(0), gripPose(9), 0.5) }, pose(times.at(-1)!, 0)];
+    const sparse = relabelCanonicalPath(scramble, path, sparseNoisy, gripPose(0), null);
+    expect(sparse.notationInferred).toBe(true);
+    expect(sparse.canonicalTimesMs).toEqual(times);
+
+    const selected = relabelCanonicalPath(scramble, path, [], gripPose(0), null, 0.9, 0, [
+      { caseId: 'pll-E', alg: formatAlg(nonstandardBody) },
+    ]);
+    expect(selected.notationInferred).not.toBe(true);
+    expect(formatAlg(selected.moves.map(({ move }) => move))).toBe(`U' ${formatAlg(nonstandardBody)}`);
+
+    const strongTrack = Array.from({ length: times.at(-1)! / 50 + 1 }, (_, i) => pose(i * 50, 0));
+    const strong = relabelCanonicalPath(scramble, path, strongTrack, gripPose(0), null);
+    expect(strong.notationInferred).not.toBe(true);
+    expect(strong.moves.map(({ endMs }) => endMs)).toEqual(times);
+  });
+
+  it('derives E notation from legacy saved turns without pose and preserves strong measured grip evidence', () => {
+    const body = parseAlg("R B' R' F R B R' F' R B R' F R B' R' F'");
+    const alg = [{ family: 'U', amount: -1 } as const, ...body];
+    const scramble = formatAlg(invertAlg(alg));
+    const times = alg.map((_, i) => (i + 1) * 100);
+    const legacy = alg.map((move, i) => ({ move, startMs: times[i]! - 70, endMs: times[i]!, confidence: 0.9 }));
+    const canonicalPath = legacyMovesToCanonicalPath(scramble, legacy, 0)!.path;
+
+    const withoutPose = relabelCanonicalPath(scramble, canonicalPath, [], undefined, null);
+    expect(withoutPose.notationInferred).toBe(true);
+    expect(formatAlg(withoutPose.notationMoves!.map(({ move }) => move))).toBe(`U' ${PLL_ALGS.E}`);
+    expect(withoutPose.canonicalTimesMs).toEqual(canonicalPath.moves.map(({ tMs }) => tMs));
+
+    const measured = Array.from({ length: times.at(-1)! / 50 + 1 }, (_, i) => pose(i * 50, 0));
+    const withPose = relabelCanonicalPath(scramble, canonicalPath, measured, gripPose(0), null);
+    expect(withPose.notationInferred).not.toBe(true);
+    expect(withPose.moves.map(({ endMs }) => endMs)).toEqual(withoutPose.moves.map(({ endMs }) => endMs));
+    expect(withPose.replaySolved).toBe(true);
+
+    const solve: SolveRow = {
+      id: 'legacy-e', sessionId: 'session', scramble, timeMs: 1800, penalty: 'OK', finishedAt: 1,
+      reconstruction: { source: 'video', moves: withoutPose.moves }, notationMoves: withoutPose.notationMoves,
+    };
+    const prepared = prepareContent(solve);
+    expect(prepared.moves.map(({ move }) => move)).toEqual(withoutPose.notationMoves!.map(({ move }) => move));
+    const exported = endCardRows(prepared).flatMap((row) => row.moves).join(' ');
+    expect(exported).toBe(withoutPose.notationMoves!.map(({ move }) => moveText(move, 'w')).join(' '));
+    expect(isSolved(stateAt(scramble, solve.reconstruction!.moves, Infinity).facelets)).toBe(true);
+  });
+
   it('leaves fixed-grip OLL and Aa PLL macros intact', () => {
     const cases = [
       { alg: `U' ${OLL_ALGS[17]} ${PLL_ALGS.Gd}`, oll: 'OLL 18', pll: 'Gd-perm' },
@@ -134,6 +200,42 @@ describe('canonical POV relabeling', () => {
       expect(result.poseFallbackMoveIndices).toEqual([]);
       expect(result.replaySolved).toBe(true);
     }
+  });
+
+  it('recognizes known OLL turns by every saved transition without changing timing', () => {
+    const alg = parseAlg(`${OLL_ALGS[0]} ${PLL_ALGS.T}`);
+    const times = alg.map((_, i) => (i + 1) * 100);
+    const scramble = formatAlg(invertAlg(alg));
+    const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(alg))]);
+    const path: CanonicalVideoPath = {
+      moves: alg.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })), states, solved: true, startGrip: 0,
+      lastLayer: { from: 0, view: 0, oll: 'OLL 1', pll: 'T-perm', shown: alg, shownTimes: times },
+    };
+    const before = structuredClone(path);
+    const result = relabelCanonicalPath(scramble, path, [], gripPose(0), null);
+
+    expect(result.notationInferred).not.toBe(true);
+    expect(formatAlg(result.moves.map(({ move }) => move))).toBe(formatAlg(alg));
+    expect(result.canonicalTimesMs).toEqual(times);
+    expect(result.moves.map(({ endMs }) => endMs)).toEqual(times);
+    expect(path).toEqual(before);
+    expect(result.replaySolved).toBe(true);
+  });
+
+  it('leaves an unknown last-layer variant alone rather than relabeling it as a known case', () => {
+    const alg = parseAlg("R U R' U' F R U R' U' F'");
+    const times = alg.map((_, i) => (i + 1) * 100);
+    const scramble = formatAlg(invertAlg(alg));
+    const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(alg))]);
+    const path: CanonicalVideoPath = {
+      moves: alg.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })), states, solved: true, startGrip: 0,
+      lastLayer: { from: 0, view: 0, oll: 'OLL variant 999', pll: 'Mystery-perm', shown: alg, shownTimes: times },
+    };
+    const result = relabelCanonicalPath(scramble, path, [], gripPose(0), null);
+
+    expect(result.notationInferred).not.toBe(true);
+    expect(result.moves.map(({ endMs }) => endMs)).toEqual(times);
+    expect(result.replaySolved).toBe(true);
   });
 
   it('uses a calibrated track to expose a discrete mid-solve regrip, never as a face transition', () => {

@@ -87,9 +87,10 @@ function buildReconLines(
   inspection: Reconstruction['moves'],
   steps: readonly Step[],
   wide: WideMoves = 'lower',
+  displayMoves: Reconstruction['moves'] = record.moves,
 ): ReconLine[] {
   const pairTags = pairColourTags(record, steps);
-  const sorted = [...record.moves].sort((a, b) => a.startMs - b.startMs);
+  const sorted = [...displayMoves].sort((a, b) => a.startMs - b.startMs);
   const lines: ReconLine[] = [];
   if(inspection.length)lines.push({key:'inspection',label:'Inspection',moves:inspection.map(m=>moveText(m.move,wide)).join(' ')});
   if (steps.length === 0) {
@@ -169,6 +170,21 @@ export function SolveDialog(props: Props) {
   } = props;
   const reconstructed = solve?.reconstruction ? { ...solve, reconstruction: solve.reconstruction } : null;
   const video = useLiveQuery(() => (solve ? db.videos.get(solve.id) : undefined), [solve?.id]);
+  const selectedAlgs = useLiveQuery(() => db.algSheet.toArray(), []);
+  const derivedNotation = useMemo(() => {
+    if (!solve?.reconstruction || solve.notationMoves || solve.reconstruction.source !== 'video') return undefined;
+    const startMs = video?.markers.startMs ?? 0;
+    const canonical = solve.canonicalVideoPath ?? legacyMovesToCanonicalPath(solve.scramble, solve.reconstruction.moves, startMs)?.path;
+    if (!canonical) return undefined;
+    const ownAlgs = (selectedAlgs ?? []).filter((entry) => entry.alg?.trim()).map((entry) => ({ caseId: entry.caseId, alg: entry.alg!.trim() }));
+    const result = relabelCanonicalPath(solve.scramble, canonical, solve.cameraPoses ?? [], solve.cuberPov, solve.povTransform, 0.9, startMs, ownAlgs);
+    return result.notationMoves ? result : undefined;
+  }, [solve, video?.markers.startMs, selectedAlgs]);
+  const shownSolve = solve && derivedNotation ? {
+    ...solve,
+    notationMoves: derivedNotation.notationMoves,
+    povRelabelStatus: { mode: derivedNotation.notationInferred ? 'notation-inferred' as const : 'current' as const, fallbackMoveIndices: derivedNotation.poseFallbackMoveIndices },
+  } : solve;
   const gradeResult=props.personalGrade;
   const [setupId, setSetupId] = useState<string>();
   const [exportId, setExportId] = useState<string>();
@@ -191,10 +207,16 @@ export function SolveDialog(props: Props) {
   );
   const reconLines = useMemo(
     () =>
-      solve?.reconstruction && record && analysis
-        ? buildReconLines(record, splitAtPickup(solve.reconstruction.moves).prefix, analysis.splits, props.wideMoves)
+      shownSolve?.reconstruction && record && analysis
+        ? buildReconLines(
+          record,
+          splitAtPickup(shownSolve.notationMoves ?? shownSolve.reconstruction.moves).prefix,
+          analysis.splits,
+          props.wideMoves,
+          splitAtPickup(shownSolve.notationMoves ?? shownSolve.reconstruction.moves).moves,
+        )
         : [],
-    [solve, record, analysis],
+    [shownSolve, record, analysis, props.wideMoves],
   );
   const orientation = useMemo(
     () => (solve?.reconstruction ? startOrientation(solve.reconstruction.moves) : undefined),
@@ -354,9 +376,10 @@ export function SolveDialog(props: Props) {
                 </div>
                 {confirmedGrip ? <p className="muted recon-orient">Cuber POV: {CENTRE_COLOUR[confirmedGrip.top]} up · {CENTRE_COLOUR[confirmedGrip.front]} toward you</p>
                   : orientation && <p className="muted recon-orient">Inferred start: {orientation}</p>}
-                {(solve.povRelabelStatus?.mode === 'pose-fallback' || solve.povRelabelStatus?.mode === 'legacy-replayed') && solve.povRelabelStatus.fallbackMoveIndices.length > 0 && <p className="muted recon-orient" role="status">Pose unavailable for {solve.povRelabelStatus.fallbackMoveIndices.length} move{solve.povRelabelStatus.fallbackMoveIndices.length === 1 ? '' : 's'}; their notation uses the last stable grip.</p>}
-                {solve.povRelabelStatus?.mode === 'legacy' && <p className="muted recon-orient" role="status">This older reconstruction has no saved canonical transitions. Its existing moves were preserved and could not be relabeled.</p>}
-                {solve.povRelabelStatus?.mode === 'legacy-replayed' && <p className="muted recon-orient" role="status">Relabeled only from the saved move notation, not recovered from video. Historical merging may have removed intermediate turns; those were not reconstructed.</p>}
+                {shownSolve?.povRelabelStatus?.mode === 'notation-inferred' && <p className="muted recon-orient" role="status">Standard last-layer notation was inferred from the saved turns because pose evidence was weak; the cube replay and virtual pose still use the saved transitions and camera track.</p>}
+                {(shownSolve?.povRelabelStatus?.mode === 'pose-fallback' || shownSolve?.povRelabelStatus?.mode === 'legacy-replayed') && shownSolve.povRelabelStatus.fallbackMoveIndices.length > 0 && <p className="muted recon-orient" role="status">Pose unavailable for {shownSolve.povRelabelStatus.fallbackMoveIndices.length} move{shownSolve.povRelabelStatus.fallbackMoveIndices.length === 1 ? '' : 's'}; their notation uses the last stable grip.</p>}
+                {shownSolve?.povRelabelStatus?.mode === 'legacy' && <p className="muted recon-orient" role="status">This older reconstruction has no saved canonical transitions. Its existing moves were preserved and could not be relabeled.</p>}
+                {shownSolve?.povRelabelStatus?.mode === 'legacy-replayed' && <p className="muted recon-orient" role="status">Relabeled only from the saved move notation, not recovered from video. Historical merging may have removed intermediate turns; those were not reconstructed.</p>}
                 <ul className="recon-list">
                   {reconLines.map((l) => (
                     <li key={l.key} className="recon-line">
@@ -422,14 +445,18 @@ export function SolveDialog(props: Props) {
                     if (!canonical) {
                       patch = { ...patch, povRelabelStatus: { mode: 'legacy', fallbackMoveIndices: [] } };
                     } else {
-                      const presentation = relabelCanonicalPath(solve.scramble, canonical, solve.cameraPoses ?? [], q, solve.povTransform, 0.9, video.markers.startMs);
+                      const ownAlgEntries = (await db.algSheet.toArray()).filter((e) => e.alg?.trim()).map((e) => ({ caseId: e.caseId, alg: e.alg!.trim() }));
+                      const presentation = relabelCanonicalPath(solve.scramble, canonical, solve.cameraPoses ?? [], q, solve.povTransform, 0.9, video.markers.startMs, ownAlgEntries);
                       if (!presentation.replaySolved) throw new Error('The updated POV move sequence did not replay to solved; existing reconstruction was preserved.');
                       patch = {
                         ...patch,
                         reconstruction: { source: 'video', moves: presentation.moves },
+                        notationMoves: presentation.notationMoves,
                         canonicalVideoPath: canonical,
                         povRelabelStatus: {
-                          mode: canonical.origin === 'saved-legacy-notation' ? 'legacy-replayed' : presentation.poseFallbackMoveIndices.length ? 'pose-fallback' : 'current',
+                          mode: presentation.notationInferred ? 'notation-inferred'
+                            : canonical.origin === 'saved-legacy-notation' ? 'legacy-replayed'
+                              : presentation.poseFallbackMoveIndices.length ? 'pose-fallback' : 'current',
                           fallbackMoveIndices: presentation.poseFallbackMoveIndices,
                         },
                       };
@@ -451,7 +478,7 @@ export function SolveDialog(props: Props) {
           </div>
         </div>
       )}
-      {solve && video && exportId === solve.id && <Suspense fallback={<p role="status">Loading video export…</p>}><ExportVideoDialog key={solve.id} solve={solve} video={video} grade={gradeResult?.grade??undefined} onClose={() => setExportId(undefined)} /></Suspense>}
+      {shownSolve && video && exportId === shownSolve.id && <Suspense fallback={<p role="status">Loading video export…</p>}><ExportVideoDialog key={shownSolve.id} solve={shownSolve} video={video} grade={gradeResult?.grade??undefined} onClose={() => setExportId(undefined)} /></Suspense>}
     </Modal>
   );
 }

@@ -5,6 +5,7 @@
  * session with 100 000 solves loads by index and a single edit writes one row.
  */
 import Dexie, { type Table } from 'dexie';
+import type { TimedMove } from '@cube/contracts';
 import type { EventId, Session, Solve } from '@cube/timer';
 import type { CaseRecord, SheetEntry } from '@cube/trainer';
 import type { VideoMarkers } from '../camera/recording.js';
@@ -25,8 +26,10 @@ export type SolveRow = Solve & FinishPenaltyFields & {
   povTransform?: Orientation | null;
   /** Fixed-frame transitions from search or exact replay of saved legacy video notation. */
   canonicalVideoPath?: CanonicalVideoPath;
+  /** Optional standard/inferred notation shown and copied separately from the pose-faithful replay moves. */
+  notationMoves?: TimedMove[];
   /** Whether displayed video notation had to carry a grip where pose evidence was absent. */
-  povRelabelStatus?: { mode: 'current' | 'pose-fallback' | 'legacy' | 'legacy-replayed'; fallbackMoveIndices: number[] };
+  povRelabelStatus?: { mode: 'current' | 'pose-fallback' | 'notation-inferred' | 'legacy' | 'legacy-replayed'; fallbackMoveIndices: number[] };
   /** Sparse normalised cube boxes from the camera fitter, for optional export reframing. */
   cameraTrack?: CameraBoxSample[];
 };

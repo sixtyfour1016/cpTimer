@@ -101,7 +101,8 @@ export function useVideoReconstruct(): VideoReconstruct {
         console.info('Browser reconstruction: fitted frames', observations.filter((o) => o.cubeFound).length, 'of', observations.length);
         setStatus({ stage: 'decoding', solveId: job.solveId, queued });
         // The solver's own last-layer algorithms (from the alg sheet) are tried before the reference ones.
-        const ownAlgs = (await db.algSheet.toArray()).map((e) => e.alg?.trim() ?? '').filter(Boolean);
+        const ownAlgEntries = (await db.algSheet.toArray()).filter((e) => e.alg?.trim()).map((e) => ({ caseId: e.caseId, alg: e.alg!.trim() }));
+        const ownAlgs = ownAlgEntries.map(({ alg }) => alg);
         const solvePov: Partial<SolveRow> = (await db.solves.get(job.solveId)) ?? {};
         const { cuberPov, povTransform } = solvePov;
         const orient = (await loadSettings()).solvingOrientation;
@@ -111,15 +112,18 @@ export function useVideoReconstruct(): VideoReconstruct {
         if (!reply.searchSolved) {
           throw new Error(`Search found no solved canonical path . No result was saved.`);
         }
-        const presentation = relabelCanonicalPath(job.scramble, reply.canonical, reply.cameraPoses, cuberPov, povTransform, 0.9, startMs);
+        const presentation = relabelCanonicalPath(job.scramble, reply.canonical, reply.cameraPoses, cuberPov, povTransform, 0.9, startMs, ownAlgEntries);
         if (!presentation.replaySolved) throw new Error('The POV-derived move timeline did not replay to solved. No result was saved.');
         const moves: TimedMove[] = presentation.moves;
-        const povRelabelStatus = { mode: presentation.poseFallbackMoveIndices.length ? 'pose-fallback' as const : 'current' as const, fallbackMoveIndices: presentation.poseFallbackMoveIndices };
+        const povRelabelStatus = {
+          mode: presentation.notationInferred ? 'notation-inferred' as const : presentation.poseFallbackMoveIndices.length ? 'pose-fallback' as const : 'current' as const,
+          fallbackMoveIndices: presentation.poseFallbackMoveIndices,
+        };
         const finishPenalty = await db.transaction('rw', db.solves, async () => {
           const row = await db.solves.get(job.solveId);
           if (!row) return null;
           const patch = finishPenaltyPatch(row, reply.finish);
-          await db.solves.update(job.solveId, { reconstruction: { source: 'video', moves }, canonicalVideoPath: reply.canonical, povRelabelStatus, cameraPoses: reply.cameraPoses, cameraTrack: cameraBoxTrack(observations), ...patch });
+          await db.solves.update(job.solveId, { reconstruction: { source: 'video', moves }, notationMoves: presentation.notationMoves, canonicalVideoPath: reply.canonical, povRelabelStatus, cameraPoses: reply.cameraPoses, cameraTrack: cameraBoxTrack(observations), ...patch });
           return patch.videoPenalty?.applied ?? null;
         });
         setStatus({ stage: 'done', solveId: job.solveId, moves: moves.length, solved: presentation.replaySolved, finishPenalty });

@@ -17,11 +17,13 @@ export function stepIdentity(step: Step, pairTag: string | undefined, started: b
   return { label: caseTag ? `${label} ${caseTag.replace(new RegExp(`^${label}\\s*`),'')}` : label, chips };
 }
 export function prepareContent(solve: SolveRow) {
-  const inspection=solve.reconstruction?splitAtPickup(solve.reconstruction.moves).prefix:[];
-  const record = solve.reconstruction ? toSolveRecord({ ...solve,reconstruction:solve.reconstruction }) : null;
+  const shown = solve.notationMoves ?? solve.reconstruction?.moves;
+  const splitShown = shown ? splitAtPickup(shown) : { prefix: [], moves: [] };
+  const inspection = splitShown.prefix;
+  const record = solve.reconstruction ? toSolveRecord({ ...solve, reconstruction: solve.reconstruction }) : null;
   const analysis = record ? analyse(record) : null;
   const tags = analysis&&record ? pairColourTags(record,analysis.splits) : new Map<number,string>();
-  const moves = record?.moves ?? [];
+  const moves = shown ? splitShown.moves : [];
   const groups = (analysis?.splits ?? []).map(() => [] as number[]);
   moves.forEach((m,i) => { const found=analysis?.splits.findIndex(s=>s.endMs>=m.endMs) ?? -1; groups[found<0?groups.length-1:found]?.push(i); });
   const inspectionAlg=inspection.map(m=>moveText(m.move,'w')).join(' ');
