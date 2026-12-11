@@ -16,11 +16,16 @@ export interface Camera {
   stream: MediaStream | null;
   error: string | null;
   devices: MediaDeviceInfo[];
+  /** True only during a mute grace period; a recovered track becomes Ready again. */
+  muted: boolean;
+  /** Report a live track which has stopped delivering video frames. */
+  markUnavailable: (reason: string, expectedStream?: MediaStream) => void;
   /** Try to open the camera again (after closing the app that held it). */
   retry: () => void;
 }
 
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+const MUTE_GRACE_MS = 2000;
 
 /** A plain sentence for a getUserMedia failure. */
 export function cameraErrorMessage(e: unknown): string {
@@ -70,7 +75,10 @@ export function useCamera(enabled: boolean, deviceId: string | null): Camera {
   const [stream, setStream] = useState<MediaStream | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [devices, setDevices] = useState<MediaDeviceInfo[]>([]);
+  const [muted, setMuted] = useState(false);
   const [attempt, setAttempt] = useState(0);
+  const unavailableRef = useRef<(reason: string) => void>(() => {});
+  const streamRef = useRef<MediaStream | null>(null);
 
   useEffect(() => {
     if (!enabled) return;
@@ -80,18 +88,61 @@ export function useCamera(enabled: boolean, deviceId: string | null): Camera {
     }
     let cancelled = false;
     let opened: MediaStream | null = null;
+    let unavailable = false;
+    let muteTimer = 0;
+    const trackListeners: Array<{ track: MediaStreamTrack; type: 'mute' | 'unmute' | 'ended'; listener: EventListener }> = [];
     // Labels are only available once permission is granted; list cameras either way,
     // so a busy one can be swapped for another.
     const listDevices = async () => {
-      const all = await navigator.mediaDevices.enumerateDevices();
-      if (!cancelled) setDevices(all.filter((d) => d.kind === 'videoinput'));
+      try {
+        const all = await navigator.mediaDevices.enumerateDevices();
+        if (!cancelled) setDevices(all.filter((d) => d.kind === 'videoinput'));
+      } catch { /* A denied or unavailable device enumeration must not hide the camera error. */ }
     };
+    const detachTrackListeners = () => {
+      window.clearTimeout(muteTimer);
+      trackListeners.forEach(({ track, type, listener }) => track.removeEventListener(type, listener));
+      trackListeners.length = 0;
+    };
+    const markUnavailable = (reason: string) => {
+      if (cancelled || unavailable) return;
+      unavailable = true;
+      detachTrackListeners();
+      setMuted(false);
+      setError(reason);
+      setStream(null);
+      if (streamRef.current === opened) streamRef.current = null;
+      opened?.getTracks().forEach((track) => track.stop());
+    };
+    unavailableRef.current = markUnavailable;
+    const onDeviceChange = () => { void listDevices(); };
+    navigator.mediaDevices.addEventListener?.('devicechange', onDeviceChange);
     setError(null);
+    setMuted(false);
+    void listDevices();
     open(deviceId)
       .then((s) => {
         if (cancelled) return s.getTracks().forEach((t) => t.stop());
         opened = s;
+        streamRef.current = s;
         setStream(s);
+        const videoTrack = s.getVideoTracks()[0];
+        if (!videoTrack) return markUnavailable('No camera video track was opened. Choose another camera or use default camera.');
+        const ended = () => markUnavailable('Camera disconnected. Choose another camera or use default camera. The timer continues; this solve will not be recorded.');
+        const mutedTrack = () => {
+          setMuted(true);
+          window.clearTimeout(muteTimer);
+          muteTimer = window.setTimeout(() => markUnavailable('Camera stayed paused and stopped sending video. Choose another camera or use default camera. The timer continues; this solve will not be recorded.'), MUTE_GRACE_MS);
+        };
+        const unmutedTrack = () => {
+          window.clearTimeout(muteTimer);
+          setMuted(false);
+        };
+        for (const [type, listener] of [['ended', ended], ['mute', mutedTrack], ['unmute', unmutedTrack]] as const) {
+          videoTrack.addEventListener(type, listener);
+          trackListeners.push({ track: videoTrack, type, listener });
+        }
+        if (videoTrack.readyState === 'ended') ended();
         return listDevices();
       })
       .catch((e: unknown) => {
@@ -101,13 +152,21 @@ export function useCamera(enabled: boolean, deviceId: string | null): Camera {
       });
     return () => {
       cancelled = true;
+      detachTrackListeners();
+      navigator.mediaDevices.removeEventListener?.('devicechange', onDeviceChange);
+      if (unavailableRef.current === markUnavailable) unavailableRef.current = () => {};
+      if (streamRef.current === opened) streamRef.current = null;
       opened?.getTracks().forEach((t) => t.stop());
       setStream(null);
     };
   }, [enabled, deviceId, attempt]);
 
+  const markUnavailable = useCallback((reason: string, expectedStream?: MediaStream) => {
+    if (expectedStream && streamRef.current !== expectedStream) return;
+    unavailableRef.current(reason);
+  }, []);
   const retry = useCallback(() => setAttempt((n) => n + 1), []);
-  return { stream: enabled ? stream : null, error: enabled ? error : null, devices, retry };
+  return { stream: enabled ? stream : null, error: enabled ? error : null, devices, muted: enabled && muted, markUnavailable, retry };
 }
 
 interface Take {

@@ -1,6 +1,7 @@
 /** The live camera card: preview, camera choice, recording light, on/off. */
 import { useEffect, useRef } from 'react';
 import { Select } from '../components/Select.js';
+import { cameraOptions } from './camera-devices.js';
 import type { Camera } from './useCamera.js';
 import { ScrambleCheck } from './ScrambleCheck.js';
 import type { ScrambleCheckView } from './useScrambleCheck.js';
@@ -53,6 +54,47 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
   }, [camera.stream]);
   useEffect(() => {
     const el = video.current;
+    const stream = camera.stream;
+    if (!stream || !el) return;
+    const startedAt = performance.now();
+    let lastFrameAt = startedAt;
+    let lastVideoTime = el.currentTime;
+    const frameVideo = el as unknown as HTMLVideoElement & {
+      requestVideoFrameCallback?: (callback: VideoFrameRequestCallback) => number;
+      cancelVideoFrameCallback?: (handle: number) => void;
+    };
+    const hasFrameCallback = typeof frameVideo.requestVideoFrameCallback === 'function';
+    let frameCallback: number | undefined;
+    let unavailable = false;
+    const markFrame = () => {
+      lastFrameAt = performance.now();
+      if (hasFrameCallback) {
+        frameCallback = frameVideo.requestVideoFrameCallback?.call(el, markFrame);
+      }
+    };
+    if (hasFrameCallback) frameCallback = frameVideo.requestVideoFrameCallback?.call(el, markFrame);
+    const watchdog = window.setInterval(() => {
+      if (document.visibilityState === 'hidden') {
+        lastFrameAt = performance.now();
+        lastVideoTime = el.currentTime;
+        return;
+      }
+      if (!hasFrameCallback && el.currentTime > lastVideoTime) {
+        lastVideoTime = el.currentTime;
+        lastFrameAt = performance.now();
+      }
+      if (!unavailable && performance.now() - lastFrameAt > 4000) {
+        unavailable = true;
+        camera.markUnavailable('Camera stopped sending video. Choose another camera or use default camera. The timer continues; this solve will not be recorded.', stream);
+      }
+    }, 1000);
+    return () => {
+      window.clearInterval(watchdog);
+      if (frameCallback !== undefined) frameVideo.cancelVideoFrameCallback?.call(el, frameCallback);
+    };
+  }, [camera.stream, camera.markUnavailable]);
+  useEffect(() => {
+    const el = video.current;
     const area = el?.parentElement;
     if (!el || !area) return;
     heldBox.current = followCube ? nextFollowBox(heldBox.current, box, performance.now()) : undefined;
@@ -98,6 +140,7 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
           )}
         </div>
       )}
+      {camera.stream && camera.muted && <p className="camera-recon" role="status" aria-live="polite">Camera is temporarily paused; waiting for it to resume. The timer is unaffected.</p>}
       {pairing.state === 'error' && <p className="camera-pairing" role="status">{pairing.error}</p>}
       {check && camera.stream && <ScrambleCheck view={check} calibration={recording ? undefined : calibration} />}
       {!check && followCube && followStatus?.status === 'no-server' && <p className="camera-recon bad" role="status">Cube following unavailable: {followStatus.note || 'Check WebGPU support and retry.'}</p>}
@@ -108,7 +151,7 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
       )}
       <div className="camera-bar">
         <span className={recording ? 'rec on' : 'rec'} aria-live="polite">
-          {recording ? 'REC' : camera.stream ? (usingPhone ? 'Phone camera ready' : 'Ready') : ''}
+          {recording ? (camera.muted ? 'REC · PAUSED' : 'REC') : camera.stream ? (camera.muted ? 'PAUSED' : usingPhone ? 'Phone camera ready' : 'Ready') : ''}
         </span>
         {camera.stream && !camera.stream.getAudioTracks().some((track) => track.readyState === 'live') && <small className="muted">No microphone</small>}
         {active && !blockedReason && canSwitchSource && <button type="button" className="ghost" disabled={recording}
@@ -116,17 +159,17 @@ export function CameraPanel({ camera, active, recording, deviceId, blockedReason
             : usingPhone && pairing.state !== 'ready' ? 'Cancel pairing' : 'Use laptop camera'}</button>}
         {active && !blockedReason && pairing.state === 'error' && <button type="button" className="ghost" disabled={!canSwitchSource || recording}
           onClick={phone.start}>Retry phone pairing</button>}
-        {camera.devices.length > 1 && (
+        {active && !blockedReason && (
           <Select
             className="select-fill"
             label="Camera"
             value={deviceId ?? ''}
-            options={[
-              { value: '', label: 'Default camera' },
-              ...camera.devices.map((d, i) => ({ value: d.deviceId, label: d.label || `Camera ${i + 1}` })),
-            ]}
+            options={cameraOptions(camera.devices, deviceId)}
             onChange={(v) => onDevice(v || null)}
           />
+        )}
+        {active && !blockedReason && !recording && camera.error === 'The chosen camera is not connected. Pick another camera.' && (
+          <button type="button" className="ghost" onClick={() => onDevice(null)}>Use default camera</button>
         )}
         {!check && calibration && camera.stream && !recording && <button type="button" className="ghost" onClick={calibration.open}>
           {calibration.ready ? 'Recalibrate POV' : 'Calibrate POV'}
