@@ -1,8 +1,9 @@
+import { Quaternion } from 'three';
 import { FACES, SOLVED_FACELETS, type Face, type Move, type MoveFamily, type TimedMove } from '@cube/contracts';
 import { applyMoves, classifyOll, classifyPll, fromFacelets, invertAlg, isRotation, isSolved, moveState, multiply, orientationOf, parseAlg, reframe, ROTATIONS, statesEqual, OLL_ALGS, PLL_ALGS } from '@cube/engine';
-import { CAM, algSteps, cameraTimeline, rotationBetween, type DecodeOutput } from '@cube/decoder';
+import { CAM, algSteps, cameraTimeline, rotationBetween, crossFaceOf, type DecodeOutput } from '@cube/decoder';
 import { scrambledFacelets } from '@cube/timer';
-import { DEFAULT_START, gripPose, nearestGrip, poseAt, regripTime, type Orientation, type PoseSample } from '../cube3d/pov.js';
+import { DEFAULT_START, combine, gripOf, gripPose, inverse, nearestGrip, nearestGripWithTop, poseAt, regripTime, type Orientation, type PoseSample } from '../cube3d/pov.js';
 import { solvePovTrack } from './camera-pose-track.js';
 
 /** Immutable, fixed-frame transitions found by reconstruction; notation is derived separately. */
@@ -13,6 +14,8 @@ export interface CanonicalVideoPath {
   solved: boolean;
   /** The best known hold when the solve was originally reconstructed. */
   startGrip: number;
+  /** The solver-up face in fixed-colour coordinates, derived from the known cross or explicit solve orientation. */
+  referenceTop?: Face;
   /** This path is derived only from saved pre-canonical notation; older merge losses are unrecoverable. */
   origin?: 'saved-legacy-notation';
   /** Original confidence for each fixed-frame transition recovered from legacy timed notation. */
@@ -40,6 +43,7 @@ const FACE_INDEX: Record<Face, number> = { U: 0, R: 1, F: 2, D: 3, L: 4, B: 5 };
 const faceAt = (face: Face, grip: number): Face => FACES[Math.floor(CAM[grip]![FACE_INDEX[face] * 9 + 4]! / 9)]!;
 const localFaceFor = (fixed: Face, grip: number): Face => FACES.find((face) => faceAt(face, grip) === fixed)!;
 const invertAmount = (amount: Move['amount']): Move['amount'] => amount === 1 ? -1 : amount === -1 ? 1 : 2;
+const OPPOSITE_FACE: Record<Face, Face> = { U: 'D', R: 'L', F: 'B', D: 'U', L: 'R', B: 'F' };
 const axisFamily = (face: Face, kind: 'slice' | 'rotation'): MoveFamily => {
   if (kind === 'slice') return face === 'U' || face === 'D' ? 'E' : face === 'R' || face === 'L' ? 'M' : 'S';
   return face === 'U' || face === 'D' ? 'y' : face === 'R' || face === 'L' ? 'x' : 'z';
@@ -339,6 +343,42 @@ const gripClose = (q: Orientation, grip: number) => {
   const dot = Math.min(1, Math.abs(q[0] * g[0] + q[1] * g[1] + q[2] * g[2] + q[3] * g[3]));
   return 2 * Math.acos(dot) <= 20 * Math.PI / 180;
 };
+function referenceTop(canonical: CanonicalVideoPath, measuredStart?: Orientation, explicitStart?: Orientation): Face {
+  if (canonical.referenceTop && FACES.includes(canonical.referenceTop)) return canonical.referenceTop;
+  // A hand-set Cuber POV is the user's explicit U/F reference; use the saved grip before legacy cross fallback.
+  if (explicitStart) return gripOf(explicitStart).top;
+  if (measuredStart) return gripOf(measuredStart).top;
+  if (Number.isInteger(canonical.startGrip) && canonical.startGrip >= 0 && canonical.startGrip < 24) {
+    return gripOf(gripPose(canonical.startGrip)).top;
+  }
+  const output: DecodeOutput = {
+    moves: canonical.moves,
+    states: canonical.states,
+    solved: canonical.solved,
+    log: [],
+    score: 0,
+    ...(canonical.lastLayer ? { lastLayer: canonical.lastLayer } : {}),
+  };
+  const cross = crossFaceOf(output);
+  if (cross && FACES.includes(cross as Face)) return OPPOSITE_FACE[cross as Face];
+  if (Number.isInteger(canonical.startGrip) && canonical.startGrip >= 0 && canonical.startGrip < 24) {
+    return gripOf(gripPose(canonical.startGrip)).top;
+  }
+  return measuredStart ? gripOf(measuredStart).top : gripOf(DEFAULT_START).top;
+}
+/** Strip continuous pitch/roll from notation grip; retain only yaw about the held U axis. */
+function notationGripTrack(track: readonly PoseSample[], anchor: Orientation, startGrip: number): PoseSample[] {
+  const anchorInverse = new Quaternion(...inverse(anchor));
+  const base = gripPose(startGrip);
+  return track.map(({ tMs, q }) => {
+    const relative = anchorInverse.clone().multiply(new Quaternion(...q));
+    const hemisphere = relative.w < 0 ? -1 : 1;
+    const twist = new Quaternion(0, relative.y * hemisphere, 0, relative.w * hemisphere);
+    if (twist.lengthSq() < 1e-12) return { tMs, q: base };
+    twist.normalize();
+    return { tMs, q: combine(base, twist.toArray() as Orientation) };
+  });
+}
 /** Only a steady pose close to the same discrete hold may change notation; free tilt stays a view cue. */
 function stableNotationGrip(track: readonly PoseSample[], tMs: number): number | undefined {
   const before = poseAt(track, Math.max(0, tMs - 50));
@@ -384,6 +424,16 @@ function discreteRegripTime(track: readonly PoseSample[], lo: number, hi: number
   }
   return time;
 }
+/** Keep a quick, continuously observed cube regrip; slow x/z pose changes may be ordinary tilt. */
+function quickDiscreteRegripTime(track: readonly PoseSample[], lo: number, hi: number, from: number, to: number): number | undefined {
+  const time = discreteRegripTime(track, lo, hi, from, to);
+  if (time === undefined) return undefined;
+  const samples = track.filter(({ tMs }) => tMs >= lo - 100 && tMs <= hi + 160);
+  const source = samples.filter(({ tMs, q }) => tMs <= time && gripClose(q, from)).at(-1);
+  const target = samples.filter(({ tMs, q }) => tMs > time && gripClose(q, to));
+  if (!source || target.length < 2 || target[1]!.tMs - source.tMs > 100) return undefined;
+  return time;
+}
 
 /** Convert saved state transitions into solver notation without reading video or invoking search. */
 export function relabelCanonicalPath(
@@ -396,22 +446,33 @@ export function relabelCanonicalPath(
   startMs = 0,
   ownAlgs: readonly SavedAlg[] = [],
 ): RelabeledCanonicalPath {
-  const track = solvePovTrack(cameraPoses, cuberPov, povTransform);
+  const orderedPoses = [...cameraPoses].sort((a, b) => a.tMs - b.tMs);
+  const uniquePoses = orderedPoses.filter((sample, index) => index === 0 || sample.tMs !== orderedPoses[index - 1]!.tMs);
+  const track = solvePovTrack(uniquePoses, cuberPov, povTransform);
   const measuredStart = cuberPov ?? poseAt(track, 0);
-  const start = measuredStart ? nearestGrip(measuredStart)
-    : Number.isInteger(canonical.startGrip) && canonical.startGrip >= 0 && canonical.startGrip < 24
-      ? canonical.startGrip : nearestGrip(DEFAULT_START);
+  const top = referenceTop(canonical, measuredStart, cuberPov);
+  const preferredGrip = Number.isInteger(canonical.startGrip) && canonical.startGrip >= 0 && canonical.startGrip < 24
+    ? canonical.startGrip : nearestGrip(DEFAULT_START);
+  const start = measuredStart ? nearestGripWithTop(measuredStart, top, preferredGrip)
+    : nearestGripWithTop(gripPose(preferredGrip), top, preferredGrip);
+  const anchor = measuredStart ?? gripPose(start);
+  const gripTrack = notationGripTrack(track, anchor, start);
 
   let hold = start;
   let previousMoveMs = startMs;
   const poseFallbackMoveIndices: number[] = [];
   const moves = canonical.moves.map(({ tMs }, index) => {
     const relativeMs = tMs - startMs;
-    const measured = stableNotationGrip(track, relativeMs);
+    const measured = stableNotationGrip(gripTrack, relativeMs);
+    const rawMeasured = stableNotationGrip(track, relativeMs);
     if (measured === undefined) poseFallbackMoveIndices.push(index);
     else if (measured !== hold) {
-      if (discreteRegripTime(track, previousMoveMs - startMs, relativeMs, hold, measured) === undefined) poseFallbackMoveIndices.push(index);
-      else hold = measured;
+      if (discreteRegripTime(gripTrack, previousMoveMs - startMs, relativeMs, hold, measured) !== undefined) hold = measured;
+      else if (rawMeasured !== undefined && quickDiscreteRegripTime(track, previousMoveMs - startMs, relativeMs, hold, rawMeasured) !== undefined) hold = rawMeasured;
+      else poseFallbackMoveIndices.push(index);
+    } else if (rawMeasured !== undefined && rawMeasured !== hold) {
+      if (quickDiscreteRegripTime(track, previousMoveMs - startMs, relativeMs, hold, rawMeasured) !== undefined) hold = rawMeasured;
+      else poseFallbackMoveIndices.push(index);
     }
     previousMoveMs = tMs;
     return hold;
@@ -434,7 +495,8 @@ export function relabelCanonicalPath(
     score: 0,
   };
   const timeline = cameraTimeline(out, startMs, { start, moves }, (lo, hi, from, to) => {
-    const t = discreteRegripTime(track, lo - startMs, hi - startMs, from, to);
+    const t = discreteRegripTime(track, lo - startMs, hi - startMs, from, to)
+      ?? discreteRegripTime(gripTrack, lo - startMs, hi - startMs, from, to);
     return t === undefined ? undefined : startMs + t;
   }, false);
   let transitionIndex = 0;

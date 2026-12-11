@@ -64,7 +64,7 @@ describe('canonical POV relabeling', () => {
     expect(side.poseFallbackMoveIndices).toEqual([0, 1, 2]);
   });
 
-  it('keeps a gradual PLL x-prime regrip and every saved E turn inside a fitted last layer', () => {
+  it('flags a gradual x-like pose change instead of inventing an unverified E-perm setup', () => {
     const alg = parseAlg("U' R B' R' F R B R' F' R B R' F R B' R' F'");
     const body = alg.slice(1);
     const macro = parseAlg("x' R U' R' D R U R' D' R U R' D R U' R' D' x");
@@ -80,7 +80,7 @@ describe('canonical POV relabeling', () => {
       states,
       solved: true,
       startGrip: 0,
-      lastLayer: { from: 1, view: 0, oll: 'OLL', pll: 'E', shown: body, shownTimes: times.slice(1) },
+      lastLayer: { from: 1, view: 0, oll: 'OLL skip', pll: 'E-perm', shown: body, shownTimes: times.slice(1) },
     };
     const poses: PoseSample[] = [0, 100, 200, 300, 400, 500, 600].map((tMs) => pose(tMs, 0));
     for (const [tMs, progress] of [[650, 1 / 8], [750, 3 / 8], [850, 5 / 8], [950, 7 / 8], [1000, 1]] as const) {
@@ -89,24 +89,17 @@ describe('canonical POV relabeling', () => {
     poses.push(...[1050, 1100, 1150].map((tMs) => pose(tMs, xPrimeGrip)));
     poses.push(...times.slice(7).map((tMs) => pose(tMs, xPrimeGrip)));
 
+    const original = structuredClone(path);
     const result = relabelCanonicalPath(scramble, path, poses, gripPose(0), null);
     const rotations = result.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family));
-    expect(rotations.map(({ move }) => move)).toEqual([{ family: 'x', amount: -1 }]);
-    expect(result.poseFallbackMoveIndices).toEqual([]);
+    expect(rotations).toEqual([]);
+    expect(result.poseFallbackMoveIndices.length).toBeGreaterThan(0);
+    expect(result.notationCandidateMatched).not.toBe(true);
+    expect(result.notationMoves).toBeUndefined();
     expect(result.canonicalTimesMs).toEqual(times);
     expect(result.moves.filter(({ move }) => !['x', 'y', 'z'].includes(move.family)).map(({ endMs }) => endMs)).toEqual(times);
     expect(result.replaySolved).toBe(true);
-
-    let replay = applyMoves(SOLVED_FACELETS, invertAlg(alg));
-    let turnIndex = 0;
-    for (const { move } of result.moves) {
-      replay = applyMoves(replay, [move]);
-      if (['x', 'y', 'z'].includes(move.family)) continue;
-      const expected = turnIndex < 6 ? states[turnIndex + 1]! : applyMoves(states[turnIndex + 1]!, ROTATIONS[xPrimeGrip]!.moves);
-      expect(replay).toBe(expected);
-      turnIndex++;
-    }
-    expect(turnIndex).toBe(alg.length);
+    expect(path).toEqual(original);
   });
 
   it('prefers the standard E algorithm for the exact saved E transitions only while pose is weak', () => {

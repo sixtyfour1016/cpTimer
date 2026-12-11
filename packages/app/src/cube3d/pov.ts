@@ -50,6 +50,21 @@ export function nearestGrip(q: Orientation): number {
   return index;
 }
 
+/** Nearest discrete hold that preserves the known solver-up centre. */
+export function nearestGripWithTop(q: Orientation, top: Face, preferred = -1): number {
+  const a = quat(q);
+  let index = -1, best = -1;
+  for (const [i, g] of GRIPS.entries()) {
+    if (g.top !== top) continue;
+    const score = Math.abs(a.dot(quat(g.q)));
+    if (score > best + 1e-12 || (Math.abs(score - best) <= 1e-12 && i === preferred)) {
+      index = i;
+      best = score;
+    }
+  }
+  return index;
+}
+
 export function gripOf(q: Orientation) {
   const { top, front } = GRIPS[nearestGrip(q)]!;
   return { top, front };

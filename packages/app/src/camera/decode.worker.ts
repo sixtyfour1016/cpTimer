@@ -1,10 +1,10 @@
 /** Decodes a filmed solve's observations into moves off the main thread (it takes tens of seconds). */
-import type { FrameObservation, Move } from '@cube/contracts';
+import type { FrameObservation, Move, Face } from '@cube/contracts';
 import { applyMoves, isSolved } from '@cube/engine';
 import { scrambledFacelets, type Penalty } from '@cube/timer';
 import { cameraTimeline, startGripFor, decodeRealVideo, decodeFastVideo, gripsFor } from '@cube/decoder';
 import { classifyFinish, FINISH_GRACE_MS } from './finish-penalty.js';
-import { alignTrack, DEFAULT_START, gripPose, nearestGrip, poseAt, regripTime, type Orientation, type PoseSample } from '../cube3d/pov.js';
+import { alignTrack, DEFAULT_START, gripOf, gripPose, nearestGrip, nearestGripWithTop, poseAt, regripTime, type Orientation, type PoseSample } from '../cube3d/pov.js';
 import { cameraPoseTrack, projectCuberTrack, solvePovTrack, stablePoseGrip } from './camera-pose-track.js';
 import type { DecodeOutput } from '@cube/decoder';
 
@@ -22,7 +22,7 @@ export interface DecodeRequest {
   povTransform?: Orientation;
 }
 
-export type DecodeReply = { ok: true; moves: { move: import('@cube/contracts').Move; tMs: number; rotation: boolean }[]; solved: boolean; searchSolved: boolean; cameraPoses: PoseSample[]; canonical: { moves: DecodeOutput['moves']; states: string[]; lastLayer?: DecodeOutput['lastLayer']; solved: boolean; startGrip: number }; finish: Penalty | null } | { ok: false; error: string };
+export type DecodeReply = { ok: true; moves: { move: import('@cube/contracts').Move; tMs: number; rotation: boolean }[]; solved: boolean; searchSolved: boolean; cameraPoses: PoseSample[]; canonical: { moves: DecodeOutput['moves']; states: string[]; lastLayer?: DecodeOutput['lastLayer']; solved: boolean; startGrip: number; referenceTop?: Face }; finish: Penalty | null } | { ok: false; error: string };
 
 export function replayMovesSolve(scramble: string, moves: readonly Move[]): boolean {
   try { return isSolved(applyMoves(scrambledFacelets(scramble), moves)); }
@@ -53,8 +53,10 @@ export function decodeVideoRequest({ observations, scramble, startMs, stopMs, ow
     });
     const cameraPoses = cameraPoseTrack(observations, out, startMs, stopMs + FINISH_GRACE_MS);
     const projected = povTransform ? projectCuberTrack(cameraPoses, povTransform) : [];
+    const referenceGrip = startGrip(out, orientation) ?? nearestGrip(DEFAULT_START);
+    const referenceTop = gripOf(gripPose(referenceGrip)).top;
     const start = cuberPov ?? poseAt(projected, 0);
-    const initial = start ? nearestGrip(start) : startGrip(out, orientation);
+    const initial = start ? nearestGripWithTop(start, referenceTop, referenceGrip) : referenceGrip;
     const track = cuberPov ? alignTrack(cameraPoses, cuberPov) : povTransform ? projected
       : alignTrack(cameraPoses, initial === undefined ? DEFAULT_START : gripPose(initial));
     const grips = gripsFor(out, searchFrames, startMs, initial, track.length ? (t) => stablePoseGrip(track, t - startMs) : undefined);
@@ -64,7 +66,7 @@ export function decodeVideoRequest({ observations, scramble, startMs, stopMs, ow
     });
     const beforeFinish = out.moves.filter((m) => m.tMs < stopMs - 300).length;
     const finish = classifyFinish(observations, stopMs, out.states.slice(beforeFinish));
-    return { ok: true, moves, cameraPoses, canonical: { moves: out.moves, states: out.states, ...(out.lastLayer ? { lastLayer: out.lastLayer } : {}), solved: out.solved, startGrip: initial ?? grips.start }, solved: out.solved && replayMovesSolve(scramble, moves.map((m) => m.move)), searchSolved: out.solved, finish };
+    return { ok: true, moves, cameraPoses, canonical: { moves: out.moves, states: out.states, ...(out.lastLayer ? { lastLayer: out.lastLayer } : {}), solved: out.solved, startGrip: initial ?? grips.start, referenceTop }, solved: out.solved && replayMovesSolve(scramble, moves.map((m) => m.move)), searchSolved: out.solved, finish };
   } catch (err) {
     return { ok: false, error: String(err) };
   }
