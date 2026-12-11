@@ -44,12 +44,13 @@ export function placeIdentity(row:Identity,width:number,size:number,measure:Meas
   });
   return {lines,chips,height:y+Math.max(size,24)};
 }
-export function layoutFrame(size:Size,moves:readonly string[],activeIndex:number,measure:Measure=estimate,identities:readonly Identity[]=[], measureUi:Measure=measure,inspectionLine=false,shorts=false) {
-  const landscape=size.width>size.height, square=size.width===size.height;
+export function layoutFrame(size:Size,moves:readonly string[],activeIndex:number,measure:Measure=estimate,identities:readonly Identity[]=[], measureUi:Measure=measure,inspectionLine=false,shorts=false,stepsSide:'right'|'left'|'above-camera'='right',cameraTop?:number) {
+  const landscape=size.width>size.height, square=size.width===size.height,aboveCamera=!landscape&&stepsSide==='above-camera';
   const inset=shorts?82:28,identityWidth=shorts?172:190, moveX=24+identityWidth+16;
   const stepsWidth=landscape?760:size.width-inset*2;
   const movesWidth=shorts?stepsWidth-moveX-214:stepsWidth-48-190-84-32;
-  const maxHeight=shorts?632:landscape?size.height-80:size.height/2-40;
+  const normalMaxHeight=shorts?632:landscape?size.height-80-(stepsSide==='left'?230:0):size.height/2-40;
+  const maxHeight=aboveCamera?Math.min(normalMaxHeight,Math.max(0,(cameraTop??size.height)-676)):normalMaxHeight;
   const baseHeight=shorts?(inspectionLine?160:128):(inspectionLine?162:124);
   const heights=(font:number)=>moves.map((m,i)=>{
     const end=placeMoves(m.split(/\s+/).filter(Boolean),movesWidth,font,measure).at(-1);
@@ -73,14 +74,32 @@ export function layoutFrame(size:Size,moves:readonly string[],activeIndex:number
   // Extremely long individual steps stay inside the panel; drawing clips its move area.
   rowHeights=rowHeights.map(h=>Math.min(h,maxHeight-baseHeight));
   const height=baseHeight+visibleRows.reduce((s,i)=>s+rowHeights[i]!,0);
-  const steps:Box={x:landscape?size.width-788:inset,y:landscape?40:(shorts?1538:size.height-40)-height,width:stepsWidth,height:landscape?size.height-80:height};
+  const steps:Box={x:landscape?(stepsSide==='left'?28:size.width-788):inset,y:aboveCamera?Math.max(660,(cameraTop??size.height)-16-height):landscape?(stepsSide==='left'?270:40):(shorts?1538:size.height-40)-height,width:stepsWidth,height:landscape?(stepsSide==='left'?size.height-310:size.height-80):height};
   const header:Box={x:inset,y:shorts?188:40,width:landscape?1080:size.width-inset*2,height:square?190:210};
-  const cube:Box=shorts?{x:82,y:416,width:212,height:212}:landscape?{x:28,y:size.height-320,width:280,height:280}:square?{x:size.width-248,y:246,width:220,height:220}:{x:size.width-308,y:278,width:280,height:280};
-  const logo:Box=shorts?{x:size.width-322,y:steps.y-88,width:240,height:72}:landscape?{x:328,y:size.height-112,width:240,height:72}:square?{x:40,y:steps.y-88,width:240,height:72}:{x:size.width-280,y:steps.y-88,width:240,height:72};
+  const cube:Box=shorts?{x:82,y:416,width:212,height:212}:landscape?{x:stepsSide==='left'?size.width-308:28,y:size.height-320,width:280,height:280}:square?{x:size.width-248,y:246,width:220,height:220}:{x:size.width-308,y:278,width:280,height:280};
+  const logo:Box=shorts?{x:size.width-322,y:steps.y-88,width:240,height:72}:landscape?{x:stepsSide==='left'?size.width-568:328,y:stepsSide==='left'?steps.y-88:size.height-112,width:240,height:72}:square?{x:40,y:steps.y-88,width:240,height:72}:{x:size.width-280,y:steps.y-88,width:240,height:72};
   const endCard:Box=shorts?{x:82,y:202,width:size.width-176,height:size.height-559}:{x:40,y:landscape||square?40:220,width:size.width-80,height:size.height-(landscape||square?80:440)};
   return { ...size,header,cube,logo,steps,endCard,fontSize,rowHeights,visibleRows,movesWidth,baseHeight,identityWidth,moveX };
 }
 export type FrameLayout=ReturnType<typeof layoutFrame>;
+export function stepsSideForCamera(size:Size,physicalBox:Box|undefined):'right'|'left'|'above-camera' {
+  if(!physicalBox)return 'right';
+  const overlaps=(a:Box,b:Box)=>a.x<b.x+b.width&&a.x+a.width>b.x&&a.y<b.y+b.height&&a.y+a.height>b.y;
+  if(size.width<size.height) {
+    // Portrait step rows can grow as solve progress changes. Reserve the whole
+    // lower half so the panel never jumps back over a tracked phone-camera subject.
+    const lower:Box={x:28,y:size.height/2,width:size.width-56,height:size.height/2};
+    if(!overlaps(physicalBox,lower))return 'right';
+    const available=Math.min(size.height/2-40,physicalBox.y-676);
+    const upper:Box={x:28,y:660,width:size.width-56,height:Math.max(0,available)};
+    return available>=200&&!overlaps(physicalBox,upper)?'above-camera':'right';
+  }
+  if(size.width<=size.height)return 'right';
+  const right:Box={x:size.width-788,y:40,width:760,height:size.height-80};
+  if(!overlaps(physicalBox,right))return 'right';
+  const left:Box={x:28,y:270,width:760,height:size.height-310};
+  return overlaps(physicalBox,left)?'right':'left';
+}
 
 /** Unlike live chips, details on the final card get their own line. */
 export function placeEndIdentity(row:EndCardRow,width:number,size:number,measure:Measure) {

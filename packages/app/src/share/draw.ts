@@ -1,16 +1,28 @@
 import { stepLabel as stepLabelForShortsInternal } from '@cube/coach';
-import { containRect,coverRect, layoutFrame, layoutEndCard, wrapText, placeIdentity, placeMoves, placeEndIdentity, type Box, type Size } from './layout.js';
+import { containRect,coverRect, layoutFrame, layoutEndCard, stepsSideForCamera, wrapText, placeIdentity, placeMoves, placeEndIdentity, type Box, type Size } from './layout.js';
 import { endCardRows, resultText, stepIdentity, type FrameContent, type PreparedContent } from './content.js';
 import type { VideoTheme } from './videoTheme.js';
 import type { ShortsMetadata,VideoExportOptions } from './options.js';
 import type { SolveGrade } from '../components/solve-grade.js';
-import type { SourceCrop } from './follow.js';
+import type { NormalizedCubeBox,SourceCrop } from './follow.js';
 type Context=CanvasRenderingContext2D|OffscreenCanvasRenderingContext2D;
 export interface DrawFrame {
   source:CanvasImageSource; sourceWidth:number; sourceHeight:number; size:Size;
-  sourceCrop?:SourceCrop;shortsMetadata?:ShortsMetadata;replay?:boolean;
+  sourceCrop?:SourceCrop;physicalCubeBox?:NormalizedCubeBox;shortsMetadata?:ShortsMetadata;replay?:boolean;
   prepared:PreparedContent; content:FrameContent; theme:VideoTheme; options:VideoExportOptions;
   endCard:boolean; cube?:CanvasImageSource; logo?:CanvasImageSource; grade?:SolveGrade; rankArt?:HTMLImageElement;
+}
+function physicalBoxInFrame(f:DrawFrame):Box|undefined {
+  const b=f.physicalCubeBox;
+  if(!b||![b.x,b.y,b.w,b.h].every(Number.isFinite)||b.w<=0||b.h<=0)return undefined;
+  const crop=f.sourceCrop??{x:0,y:0,width:1,height:1};
+  const left=Math.max(b.x,crop.x),top=Math.max(b.y,crop.y);
+  const right=Math.min(b.x+b.w,crop.x+crop.width),bottom=Math.min(b.y+b.h,crop.y+crop.height);
+  if(right<=left||bottom<=top)return undefined;
+  const sw=crop.width*f.sourceWidth,sh=crop.height*f.sourceHeight;
+  const fit=(f.options.format==='shorts'&&!f.sourceCrop?containRect:coverRect)(sw,sh,f.size.width,f.size.height);
+  return {x:fit.x+(left-crop.x)/crop.width*fit.width,y:fit.y+(top-crop.y)/crop.height*fit.height,
+    width:(right-left)/crop.width*fit.width,height:(bottom-top)/crop.height*fit.height};
 }
 /** Both the live preview and encoder use this compositor. The source must be pristine. */
 export function drawFrame(ctx:Context,f:DrawFrame):void {
@@ -54,7 +66,9 @@ export function drawFrame(ctx:Context,f:DrawFrame):void {
     return {...identity,label,detail:identity.label.slice(label.length).trim()};
   }):[];
   const showInspection=Boolean(c.inspectionAlg)&&(shorts||c.inspecting);
-  const l=layoutFrame(size,c.showMoves?allMoves:[],active,measure,identities,(s,size)=>{font(size);return ctx.measureText(s).width;},showInspection,shorts);
+  const cameraBox=physicalBoxInFrame(f);
+  const stepsSide=stepsSideForCamera(size,cameraBox);
+  const l=layoutFrame(size,c.showMoves?allMoves:[],active,measure,identities,(s,size)=>{font(size);return ctx.measureText(s).width;},showInspection,shorts,stepsSide,cameraBox?.y);
   if(f.endCard){
     const tableRows=endCardRows(f.prepared,c.showMoves,t.cube.palette);
     const eligible=c.showMoves&&f.prepared.reliability==='solved'&&f.prepared.solve.penalty==='OK';

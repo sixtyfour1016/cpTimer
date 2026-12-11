@@ -49,6 +49,7 @@ export function ExportVideoDialog({solve,video,grade,onClose}:{solve:SolveRow;vi
     const next=normaliseVideoExport({...options,...patch});setOptions(next);setResult(undefined);
     void rememberExportOptions(next).catch(e=>{if(alive.current)setSaveError(`Could not remember options: ${String(e)}`);});
   };
+  const changeSourceCrop=(patch:Partial<VideoExportOptions['sourceCrop']>)=>change({sourceCrop:{...options.sourceCrop,...patch}});
   const render=async()=>{
     if(!theme||run.current)return;
     const controller=new AbortController();run.current=controller;setBusy(true);setError('');setProgress(0);setResult(undefined);
@@ -87,6 +88,14 @@ export function ExportVideoDialog({solve,video,grade,onClose}:{solve:SolveRow;vi
         <label><input type="checkbox" aria-label="Follow cube" checked={options.followCube&&Boolean(solve.cameraTrack?.length)} disabled={!solve.cameraTrack?.length} onChange={e=>change({followCube:e.target.checked})}/>Follow cube</label>
         <label>Follow zoom limit: {options.followZoom.toFixed(1)}×<input aria-label="Follow zoom" type="range" min={1} max={2.8} step={.1} value={options.followZoom} disabled={!options.followCube||!solve.cameraTrack?.length} onChange={e=>change({followZoom:Number(e.target.value)})}/></label>
         {options.followCube&&Boolean(solve.cameraTrack?.length)&&<small>Zoom is reduced when needed to keep the tracked cube clear of the header and step panel.</small>}
+        <label><input type="checkbox" aria-label="Crop source" checked={options.sourceCrop.enabled} onChange={e=>changeSourceCrop({enabled:e.target.checked})}/>Crop source (OBS/VDO.Ninja inset)</label>
+        {options.sourceCrop.enabled&&<div className="source-crop-controls" aria-label="Manual source crop">
+          <small>Trim to the camera area in your recording before fixed framing or cube following. Adjust these if the scene background makes automatic framing ambiguous.</small>
+          <label>Left edge · {Math.round(options.sourceCrop.x*100)}%<input aria-label="Source crop left" type="range" min={0} max={90} step={1} value={Math.round(options.sourceCrop.x*100)} onChange={e=>{const x=Number(e.target.value)/100;changeSourceCrop({x,width:Math.min(options.sourceCrop.width,1-x)});}}/></label>
+          <label>Top edge · {Math.round(options.sourceCrop.y*100)}%<input aria-label="Source crop top" type="range" min={0} max={90} step={1} value={Math.round(options.sourceCrop.y*100)} onChange={e=>{const y=Number(e.target.value)/100;changeSourceCrop({y,height:Math.min(options.sourceCrop.height,1-y)});}}/></label>
+          <label>Width · {Math.round(options.sourceCrop.width*100)}%<input aria-label="Source crop width" type="range" min={10} max={Math.round((1-options.sourceCrop.x)*100)} step={1} value={Math.round(options.sourceCrop.width*100)} onChange={e=>changeSourceCrop({width:Number(e.target.value)/100})}/></label>
+          <label>Height · {Math.round(options.sourceCrop.height*100)}%<input aria-label="Source crop height" type="range" min={10} max={Math.round((1-options.sourceCrop.y)*100)} step={1} value={Math.round(options.sourceCrop.height*100)} onChange={e=>changeSourceCrop({height:Number(e.target.value)/100})}/></label>
+        </div>}
         {([['endCard','End card'],['cube','Show the 3D cube'],['logo','Show the logo']] as const).map(([key,label])=><label key={key}><input type="checkbox" checked={options[key]} onChange={e=>change({[key]:e.target.checked})}/>{label}</label>)}
         {!shorts&&grade&&<label><input type="checkbox" checked={includeGrade&&options.endCard} disabled={!options.endCard} onChange={e=>{setIncludeGrade(e.target.checked);setResult(undefined);}}/>Include personal grade on end card</label>}
         {!solve.cameraTrack?.length&&<small>{solve.reconstruction?.source==='video'?'No cube track is saved for this reconstruction. Reconstruct this solve again from video to enable following.':'Cube following requires a video reconstruction.'}</small>}

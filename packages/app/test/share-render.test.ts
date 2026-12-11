@@ -14,6 +14,7 @@ import { renderVideo } from '../src/share/render.js';
 import { resolveVideoTheme } from '../src/share/videoTheme.js';
 import { DEFAULT_SETTINGS } from '../src/data/settings.js';
 import { normaliseVideoExport } from '../src/share/options.js';
+import { mapBoxToCrop } from '../src/share/follow.js';
 const solve={id:'s',sessionId:'s',timeMs:100,penalty:'OK' as const,scramble:'R',finishedAt:0};
 const video={solveId:'s',blob:new Blob(),mime:'video/webm',createdAt:0,markers:{inspectionStartMs:null,startMs:0,stopMs:100,durationMs:200}};
 beforeEach(()=>{
@@ -56,4 +57,33 @@ it('caps Short output to portrait and gives replay its own sequential decoder pa
   expect(fake.draws[11]).toMatchObject({replay:false});
   expect(fake.draws[12]).toMatchObject({replay:true});
   expect(fake.added[12]).toEqual([12/60,1/60]);
+});
+it('renders an OBS inset unchanged when fixed and keeps opening/motion boxes panel-clear when following',async()=>{
+  const inset={enabled:true,x:.55,y:.2,width:.35,height:.6};
+  const track=[{tMs:0,box:{x:.62,y:.38,w:.07,h:.12}},{tMs:200,box:{x:.76,y:.50,w:.07,h:.12}}];
+  const fixed=request(new AbortController().signal);
+  Object.assign(fixed.solve,{cameraTrack:track});
+  fixed.options=normaliseVideoExport({audio:false,endCard:false,cube:false,logo:false,sourceCrop:inset,followCube:false});
+  await renderVideo(fixed);
+  expect(fake.draws[0]).toMatchObject({sourceCrop:{x:.55,y:.2,width:.35,height:.6}});
+
+  fake.draws.length=0;
+  const followed=request(new AbortController().signal);
+  Object.assign(followed.solve,{cameraTrack:track});
+  followed.options=normaliseVideoExport({audio:false,endCard:false,cube:false,logo:false,sourceCrop:inset,followCube:true,followZoom:2.8});
+  await renderVideo(followed);
+  const draws=fake.draws as {sourceCrop:{x:number;y:number;width:number;height:number}}[];
+  const frames=[{draw:draws[0]!,box:track[0]!.box},{draw:draws[6]!,box:{x:.62+(.76-.62)*.5,y:.38+(.50-.38)*.5,w:.07,h:.12}}];
+  const positions=frames.map(({draw,box})=>{
+    const crop=draw.sourceCrop,local={x:(crop.x-inset.x)/inset.width,y:(crop.y-inset.y)/inset.height,
+      width:crop.width/inset.width,height:crop.height/inset.height};
+    const mapped=mapBoxToCrop(box,inset)!;
+    const outputBox={x:(mapped.x-local.x)/local.width,y:(mapped.y-local.y)/local.height,
+      w:mapped.w/local.width,h:mapped.h/local.height};
+    expect(outputBox.x).toBeGreaterThanOrEqual(.17);expect(outputBox.x+outputBox.w).toBeLessThanOrEqual(.581);
+    expect(outputBox.y).toBeGreaterThanOrEqual(.25);expect(outputBox.y+outputBox.h).toBeLessThanOrEqual(.75);
+    return crop;
+  });
+  expect(positions[0]!.x).not.toBeCloseTo(positions[1]!.x);
+  expect(positions.every(c=>c.x>=inset.x&&c.y>=inset.y&&c.x+c.width<=inset.x+inset.width+1e-9&&c.y+c.height<=inset.y+inset.height+1e-9)).toBe(true);
 });

@@ -12,7 +12,7 @@ import { loadRankArt } from './rankArt.js';
 import { loadLogo } from './render.js';
 import { checkAbort } from './lifecycle.js';
 import type { SolveGrade } from '../components/solve-grade.js';
-import { boxAt,cropAtZoom,smoothBoxAt } from './follow.js';
+import { boxAt,frameSourceCrop,smoothBoxAt } from './follow.js';
 export function ExportPreview({solve,video,grade,theme,options,showAnyway,shortsMetadata,rankArtwork,onError}:{solve:SolveRow;video:VideoRow;grade?:SolveGrade;theme:VideoTheme;options:VideoExportOptions;showAnyway:boolean;shortsMetadata?:ShortsMetadata;rankArtwork?:Blob;onError:(s:string)=>void}) {
   const canvas=useRef<HTMLCanvasElement>(null),element=useRef<HTMLVideoElement>(null);
   const [url,setUrl]=useState(''),[playing,setPlaying]=useState(false),[time,setTime]=useState(0),[card,setCard]=useState(false);
@@ -68,9 +68,11 @@ export function ExportPreview({solve,video,grade,theme,options,showAnyway,shorts
           const timerMs=videoToTimer(t,video.markers);
           const cubeImage=cube&&!opts.card?await cube.draw(timerMs):undefined;
           if(dead)return;
-          const box=opts.options.followCube?(shorts?smoothBoxAt:boxAt)(solve.cameraTrack??[],t):undefined;
-          const sourceCrop=box?cropAtZoom(box,opts.options.followZoom,el.videoWidth/el.videoHeight,size.width/size.height):undefined;
-          drawFrame(out.getContext('2d')!,{source:raw,sourceWidth:raw.width,sourceHeight:raw.height,size,sourceCrop,prepared,content:(shorts?contentAt:liveRowsAt)(prepared,timerMs,opts.showAnyway,theme.cube.palette),theme,options:opts.options,endCard:opts.card,cube:cubeImage,logo,grade:opts.grade,rankArt,replay,shortsMetadata:opts.shortsMetadata});
+          const physicalCubeBox=(shorts?smoothBoxAt:boxAt)(solve.cameraTrack??[],t);
+          const box=opts.options.followCube?physicalCubeBox:undefined;
+          const sourceCrop=frameSourceCrop(box,opts.options.sourceCrop.enabled?opts.options.sourceCrop:undefined,
+            opts.options.followCube,opts.options.followZoom,el.videoWidth/el.videoHeight,size.width/size.height);
+          drawFrame(out.getContext('2d')!,{source:raw,sourceWidth:raw.width,sourceHeight:raw.height,size,sourceCrop,physicalCubeBox,prepared,content:(shorts?contentAt:liveRowsAt)(prepared,timerMs,opts.showAnyway,theme.cube.palette),theme,options:opts.options,endCard:opts.card,cube:cubeImage,logo,grade:opts.grade,rankArt,replay,shortsMetadata:opts.shortsMetadata});
         };
         void draw().catch(error=>{if(!dead){dead=true;cancelAnimationFrame(raf);cube?.dispose();onError(error instanceof Error?error.message:String(error));}}).finally(()=>{busy=false;});
       };tick();

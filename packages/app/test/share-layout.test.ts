@@ -1,5 +1,5 @@
 import { expect, it } from 'vitest';
-import { frameSize, layoutFrame, coverRect, placeMoves, placeIdentity, placeEndIdentity } from '../src/share/layout.js';
+import { frameSize, layoutFrame, coverRect, placeMoves, placeIdentity, placeEndIdentity, stepsSideForCamera } from '../src/share/layout.js';
 it('source orientation chooses dimensions and cover never letterboxes', () => {
   expect(frameSize(480, 640)).toEqual({ width: 1080, height: 1920 });
   expect(frameSize(640, 480)).toEqual({ width: 1920, height: 1080 });
@@ -16,7 +16,40 @@ it('fits disjoint panels and windows long step lists without tiny text', () => {
     if(size.width<=size.height) expect(l.steps.y).toBeGreaterThanOrEqual(size.height/2);
   }
 });
-it('reserves the same lines it draws for long moves and multislot chips', () => {
+it('moves the landscape steps panel to the clear side only when the camera would be covered',()=>{
+  const size={width:1920,height:1080};
+  expect(stepsSideForCamera(size,{x:890,y:282,width:414,height:414})).toBe('left');
+  expect(stepsSideForCamera(size,{x:410,y:282,width:414,height:414})).toBe('right');
+  expect(stepsSideForCamera({width:1080,height:1920},{x:890,y:282,width:100,height:100})).toBe('right');
+});
+it('moves portrait steps clear of a tracked lower cube without reframing the source',()=>{
+  const size={width:1080,height:1920},subject={x:360,y:1180,width:410,height:460};
+  const side=stepsSideForCamera(size,subject);
+  expect(side).toBe('above-camera');
+  const l=layoutFrame(size,Array(8).fill("R U R' U'"),3,undefined,[],undefined,false,false,side,subject.y);
+  const small=layoutFrame(size,[],0,undefined,[],undefined,false,false,side,subject.y);
+  expect(small.steps.y+small.steps.height).toBeLessThanOrEqual(subject.y-16);
+  expect(l.steps.y).toBeGreaterThanOrEqual(660);
+  expect(l.steps.y+l.steps.height).toBeLessThanOrEqual(subject.y-16);
+  const boxes=[l.header,l.cube,l.logo,l.steps];
+  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+    const a=boxes[i]!,b=boxes[j]!;
+    expect(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y).toBe(true);
+  }
+});
+it('offers a lower-left landscape panel layout that keeps the tracked right-side camera clear',()=>{
+  const size={width:1920,height:1080};
+  const l=layoutFrame(size,[],0,undefined,[],undefined,false,false,'left');
+  expect(l.steps).toEqual({x:28,y:270,width:760,height:770});
+  expect(l.steps.y).toBeGreaterThanOrEqual(l.header.y+l.header.height);
+  expect(l.cube.x).toBeGreaterThan(size.width/2);
+  expect(l.logo.x).toBeGreaterThan(size.width/2);
+  const boxes=[l.header,l.cube,l.logo,l.steps];
+  for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
+    const a=boxes[i]!,b=boxes[j]!;
+    expect(a.x+a.width<=b.x||b.x+b.width<=a.x||a.y+a.height<=b.y||b.y+b.height<=a.y).toBe(true);
+  }
+});it('reserves the same lines it draws for long moves and multislot chips',()=>{
   const size=frameSize(640, 480);
   const measure=(text:string,font:number)=>text.trim().length*font*.6;
   const labels=[{label:'F2L 1–3',chips:Array(6).fill('#fff')}];

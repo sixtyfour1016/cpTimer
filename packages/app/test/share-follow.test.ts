@@ -1,5 +1,5 @@
 import { expect,it } from 'vitest';
-import { cameraBoxTrack,boxAt,cropAtZoom } from '../src/share/follow.js';
+import { cameraBoxTrack,boxAt,cropAtZoom,frameSourceCrop,mapBoxToCrop } from '../src/share/follow.js';
 const obs=(tMs:number,cubeBox?:{x:number;y:number;w:number;h:number},cubeFound=true)=>({frame:tMs, tMs, cubeFound, sides:[], cubeBox} as any);
 it('stores only ordered, finite normalised cube boxes from detector observations',()=>{
   expect(cameraBoxTrack([obs(300,{x:.7,y:.6,w:.1,h:.2}),obs(100,{x:.2,y:.3,w:.2,h:.2}),obs(200,undefined),obs(400,{x:NaN,y:.2,w:.1,h:.1})])).toEqual([
@@ -38,7 +38,34 @@ it('keeps portrait source crops inside bounds when exporting landscape',()=>{
   expect(crop.x+crop.width).toBeLessThanOrEqual(1);expect(crop.y+crop.height).toBeLessThanOrEqual(1);
   expect((crop.width*(9/16))/crop.height).toBeCloseTo(16/9);
 });
-it('clips audio samples to the requested source window and rebases their timestamps',async()=>{
+it('maps detector boxes from the full OBS scene into a manually cropped camera source once',()=>{
+  const inset={x:.55,y:.2,width:.35,height:.6};
+  expect(mapBoxToCrop({x:.62,y:.38,w:.07,h:.12},inset)).toMatchObject({y:.3,h:.2});
+  expect(mapBoxToCrop({x:.62,y:.38,w:.07,h:.12},inset)?.x).toBeCloseTo(.2);
+  expect(mapBoxToCrop({x:.62,y:.38,w:.07,h:.12},inset)?.w).toBeCloseTo(.2);
+  expect(frameSourceCrop({x:.62,y:.38,w:.07,h:.12},inset,false,2,16/9,16/9)).toEqual(inset);
+});
+it('follows a cube inside the selected inset without escaping or double-applying the source crop',()=>{
+  const inset={x:.55,y:.2,width:.35,height:.6};
+  const box={x:.62,y:.38,w:.07,h:.12};
+  const crop=frameSourceCrop(box,inset,true,2,16/9,16/9)!;
+  const mapped=mapBoxToCrop(box,inset)!;
+  expect(crop.x).toBeGreaterThanOrEqual(inset.x);
+  expect(crop.y).toBeGreaterThanOrEqual(inset.y);
+  expect(crop.x+crop.width).toBeLessThanOrEqual(inset.x+inset.width);
+  expect(crop.y+crop.height).toBeLessThanOrEqual(inset.y+inset.height);
+  expect(crop.width*16/9/crop.height).toBeCloseTo(16/9);
+  const localCrop={x:(crop.x-inset.x)/inset.width,y:(crop.y-inset.y)/inset.height,
+    width:crop.width/inset.width,height:crop.height/inset.height};
+  const expected=cropAtZoom(mapped,2,(16/9)*inset.width/inset.height,16/9);
+  expect(localCrop.x).toBeCloseTo(expected.x);expect(localCrop.y).toBeCloseTo(expected.y);
+  expect(localCrop.width).toBeCloseTo(expected.width);expect(localCrop.height).toBeCloseTo(expected.height);
+});
+it('falls back to the selected camera inset when its tracked box is stale or outside the crop',()=>{
+  const inset={x:.55,y:.2,width:.35,height:.6};
+  expect(frameSourceCrop(undefined,inset,true,2,16/9,16/9)).toEqual(inset);
+  expect(frameSourceCrop({x:.05,y:.1,w:.1,h:.1},inset,true,2,16/9,16/9)).toEqual(inset);
+});it('clips audio samples to the requested source window and rebases their timestamps',async()=>{
   const {audioSampleWindow}=await import('../src/share/audio.js');
   expect(audioSampleWindow(0.08,.02,.09,.1,48000)).toEqual({startFrame:480,endFrame:960,timestamp:0});
   expect(audioSampleWindow(.095,.02,.09,.1,48000)).toMatchObject({startFrame:0,endFrame:240});expect(audioSampleWindow(.095,.02,.09,.1,48000)?.timestamp).toBeCloseTo(.005);

@@ -22,6 +22,16 @@ it('draws a portrait crop without stretching landscape source frames',()=>{
   expect(args.slice(1,5)).toEqual([crop.x*1920,crop.y*1080,crop.width*1920,crop.height*1080]);
   expect(args.slice(5)).toEqual([0,0,1080,1920]);
 });
+it('uses only the manually selected OBS inset pixels for fixed framing',()=>{
+  const output={width:1920,height:1080},source={width:1920,height:1080};const calls:unknown[][]=[];
+  const ctx=new Proxy({canvas:output,measureText:(s:string)=>({width:s.length*15}),drawImage:(...a:unknown[])=>calls.push(a)}, {get:(o,k)=>k in o?o[k as keyof typeof o]:vi.fn(),set:(o,k,v)=>{Reflect.set(o,k,v);return true;}});
+  const p=prepareContent({id:'obs',sessionId:'s',scramble:'R U',timeMs:14240,penalty:'OK',finishedAt:0});
+  const crop={x:.55,y:.2,width:.35,height:.6};
+  drawFrame(ctx as unknown as OffscreenCanvasRenderingContext2D,{source:source as unknown as CanvasImageSource,sourceWidth:1920,sourceHeight:1080,size:output,sourceCrop:crop,prepared:p,content:contentAt(p,0),theme:resolveVideoTheme(DEFAULT_SETTINGS,false),options:normaliseVideoExport(),endCard:false});
+  expect(calls[0]!.slice(1,5)).toEqual([1056,216,672,648]);
+  expect(calls[0]!.slice(5,7)).toEqual([0,-385.7142857142858]);
+  expect(calls[0]![7]).toBe(1920);expect(Number(calls[0]![8])).toBeCloseTo(1851.4285714285716);
+});
 it('uses a large grade to the right of the solve time on every results format',()=>{
   const source={width:640,height:480},rankArt={naturalWidth:300,naturalHeight:360};
   const p=prepareContent({id:'s',sessionId:'s',scramble:"R'",timeMs:14240,penalty:'OK',finishedAt:0,

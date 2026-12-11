@@ -10,7 +10,7 @@ import { loadExportFonts,type VideoTheme } from './videoTheme.js';
 import type { ShortsMetadata,VideoExportOptions } from './options.js';
 import { abortable,checkAbort } from './lifecycle.js';
 import { createCubeLayer } from './cubeLayer.js';
-import { boxAt,cropAtZoom,smoothBoxAt } from './follow.js';
+import { boxAt,frameSourceCrop,smoothBoxAt } from './follow.js';
 import type { SolveGrade } from '../components/solve-grade.js';
 import { audioSampleWindow } from './audio.js';
 import { renderShortsCues,type ShortsAudioCues } from './shortsAudio.js';
@@ -102,10 +102,12 @@ export async function renderVideo(r:RenderRequest) {
         frozenCtx.drawImage(frame.value.canvas,0,0,info.sourceWidth,info.sourceHeight);
       }
       const timerMs=videoToTimer(at.videoMs,r.video.markers);
-      const box=r.options.followCube?(shorts?smoothBoxAt:boxAt)(r.solve.cameraTrack??[],at.videoMs):undefined;
-      const sourceCrop=box?cropAtZoom(box,r.options.followZoom,info.sourceWidth/info.sourceHeight,info.width/info.height):undefined;
+      const physicalCubeBox=(shorts?smoothBoxAt:boxAt)(r.solve.cameraTrack??[],at.videoMs);
+      const box=r.options.followCube?physicalCubeBox:undefined;
+      const sourceCrop=frameSourceCrop(box,r.options.sourceCrop.enabled?r.options.sourceCrop:undefined,
+        r.options.followCube,r.options.followZoom,info.sourceWidth/info.sourceHeight,info.width/info.height);
       const cubeImage=cube&&!at.endCard?await cube.draw(timerMs):undefined;
-      drawFrame(ctx,{source:frozen,sourceWidth:info.sourceWidth,sourceHeight:info.sourceHeight,size:info,sourceCrop,prepared,content:(shorts?contentAt:liveRowsAt)(prepared,timerMs,r.showAnyway,r.theme.cube.palette),theme:r.theme,options:r.options,endCard:at.endCard,cube:cubeImage,logo,grade:r.grade,rankArt,replay:at.replay,shortsMetadata:r.shortsMetadata});
+      drawFrame(ctx,{source:frozen,sourceWidth:info.sourceWidth,sourceHeight:info.sourceHeight,size:info,sourceCrop,physicalCubeBox,prepared,content:(shorts?contentAt:liveRowsAt)(prepared,timerMs,r.showAnyway,r.theme.cube.palette),theme:r.theme,options:r.options,endCard:at.endCard,cube:cubeImage,logo,grade:r.grade,rankArt,replay:at.replay,shortsMetadata:r.shortsMetadata});
       await abortable(source.add(i/info.fps,1/info.fps),r.signal);
       r.onProgress((i+1)/timeline.totalFrames*.99);
       if(i%8===0)await abortable(new Promise<void>(resolve=>setTimeout(resolve,0)),r.signal);
