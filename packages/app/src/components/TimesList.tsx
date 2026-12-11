@@ -6,7 +6,7 @@ import type { CubeRow } from '../gear/types.js';
 import type { SolveRow } from '../data/db.js';
 import type { ListColumn, TimesOptions } from '../layout/panel-options.js';
 import { ContextMenu, type ContextMenuEntry } from './ContextMenu.js';
-import { GradeIndicator } from './GradeBadge.js';
+import { GradeIndicator, ReconstructionIndicator } from './GradeBadge.js';
 import { gradeSessionSolves, type GradeResult } from './solve-grade.js';
 import { WINDOW_STEP, growWindow, visibleIndices } from './times-model.js';
 import './TimesList.css';
@@ -107,6 +107,7 @@ export function TimesList({ event, solves, rolling, summary, decimals, onOpen, o
   const rows = [];
   for (const index of indices) {
     const solve = solves[index]!;
+    const grade = gradeById.get(solve.id);
     rows.push(
       <tr
         key={solve.id}
@@ -171,7 +172,11 @@ export function TimesList({ event, solves, rolling, summary, decimals, onOpen, o
           )}
           {solve.comment && <span className="has-comment" title={solve.comment} aria-label="has a comment" />}
           </span>
-          {gradeById?.get(solve.id) && <GradeIndicator result={gradeById.get(solve.id)!} compact />}
+          {grade && <GradeIndicator result={grade} compact />}
+          <ReconstructionIndicator
+            reconstruction={solve.reconstruction}
+            verified={grade?.status !== 'unverified' && solve.reconstruction?.source !== 'archive'}
+          />
           {(() => {
             const p = reconstructProgress?.(solve.id);
             if (p === null || p === undefined) return null;

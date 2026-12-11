@@ -956,9 +956,20 @@ td {
 }
 
 .solve-grade-badge {
-  width: 1.65em;
-  height: 1.29em;
+  width: .86em;
+  height: .86em;
   flex: 0 0 auto;
+  color: var(--text);
+}
+
+.solve-grade-badge--S {
+  color: var(--inspect);
+}
+
+@media (forced-colors: active) {
+  .solve-grade-badge {
+    color: CanvasText;
+  }
 }
 
 .solve-facts {

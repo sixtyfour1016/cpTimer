@@ -47,21 +47,51 @@
   font-size: 12px;
 }
 
-/* Compact personal rank/status keeps the solve's state visible in narrow Times rows. */
+/* Compact personal grade occupies the same small slot beside every time. */
+.times .grade-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 22px;
+  height: 18px;
+  margin-left: 3px;
+  vertical-align: middle;
+  flex: 0 0 22px;
+}
 .times .solve-grade-badge {
-  width: 18px;
-  height: 14px;
+  width: 16px;
+  height: 16px;
   vertical-align: middle;
   flex: none;
 }
-.times .grade-status--compact {
-  display: inline-block;
-  max-width: 76px;
-  margin-left: 5px;
+.times .grade-slot--empty {
+  color: var(--muted);
+}
+.times .grade-status {
   color: var(--muted);
   font: 500 10px/1.1 var(--font-ui, system-ui, sans-serif);
-  white-space: normal;
+}
+.times .reconstruction-indicator {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 18px;
+  margin-left: 10px;
+  color: var(--muted);
   vertical-align: middle;
+  flex: 0 0 16px;
+}
+.times .reconstruction-indicator svg {
+  display: block;
+  width: 15px;
+  height: 15px;
+}
+
+@media (forced-colors: active) {
+  .times .reconstruction-indicator {
+    color: CanvasText;
+  }
 }
 
 .times-sentinel {
