@@ -348,6 +348,21 @@ function stableNotationGrip(track: readonly PoseSample[], tMs: number): number |
   if (nearestGrip(before) !== grip) return undefined;
   return gripClose(before, grip) && gripClose(at, grip) ? grip : undefined;
 }
+/** A local pose can veto notation without inventing a regrip time only when real samples settle around the turn. */
+function settledLocalNotationGrip(track: readonly PoseSample[], tMs: number): number | undefined {
+  const samples = track.filter(({ tMs: sampleMs }) => sampleMs >= tMs - 100 && sampleMs <= tMs + 100);
+  if (samples.length < 2 || !samples.some(({ tMs: sampleMs }) => sampleMs < tMs)
+    || !samples.some(({ tMs: sampleMs }) => sampleMs > tMs)) return undefined;
+  const grip = nearestGrip(samples[0]!.q);
+  let previous = samples[0]!;
+  if (!gripClose(previous.q, grip)) return undefined;
+  for (const sample of samples.slice(1)) {
+    const dt = sample.tMs - previous.tMs;
+    if (dt <= 0 || dt > 180 || !gripClose(sample.q, grip)) return undefined;
+    previous = sample;
+  }
+  return grip;
+}
 /** A notation rotation needs a continuous, bounded transition between two settled discrete holds. */
 function discreteRegripTime(track: readonly PoseSample[], lo: number, hi: number, from: number, to: number): number | undefined {
   const samples = track.filter(({ tMs }) => tMs >= lo - 100 && tMs <= hi + 160);
@@ -450,6 +465,7 @@ export function relabelCanonicalPath(
   const hasWeakLastLayerPose = llFrom !== undefined && poseFallbackMoveIndices.some((index) => index >= llFrom);
   if (llFrom !== undefined && llFrom < canonical.moves.length && hasWeakLastLayerPose) {
     const initialGrip = moves[llFrom] ?? start;
+    const settledPoseEvidence = canonical.moves.map(({ tMs }) => settledLocalNotationGrip(track, tMs - startMs));
     const prefix: TimedMove[] = [];
     let physicalPrefix = 0;
     for (const item of timed) {
@@ -465,6 +481,11 @@ export function relabelCanonicalPath(
       // covered by a notation turn, including the pieces of a decomposed wide or slice turn.
       const contradictsPose = matched.some((turn) => {
         for (let moveIndex = turn.first; moveIndex <= turn.last; moveIndex++) {
+          const localPose = settledPoseEvidence[moveIndex];
+          if (localPose !== undefined) {
+            if (localPose !== turn.grip) return true;
+            continue;
+          }
           if (!poseFallbackMoveIndices.includes(moveIndex) && moves[moveIndex] !== turn.grip) return true;
         }
         return false;

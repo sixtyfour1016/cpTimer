@@ -209,6 +209,141 @@ describe('canonical POV relabeling', () => {
     expect(result.replaySolved).toBe(true);
   });
 
+  it('lets settled local tilt after an occlusion veto familiar notation without timing a regrip', () => {
+    const x2Grip = ROTATIONS.findIndex(({ state }) => statesEqual(state, moveState({ family: 'x', amount: 2 })));
+    const reference = parseAlg(PLL_ALGS.T!);
+    const setup = ROTATIONS[x2Grip]!.moves;
+    const local = reference.map((move) => relabelMoveAcrossGrips(move, 0, x2Grip));
+    const full = [...setup, ...local, ...invertAlg(setup)];
+    const scramble = formatAlg(invertAlg(full));
+    let t = 0;
+    const saved = full.map((move, i) => {
+      const leading = i < setup.length;
+      const endMs = leading ? -1 : (t += 100);
+      return { move, startMs: leading ? -1 : endMs - 60, endMs, confidence: 0.9 };
+    });
+    const path = legacyMovesToCanonicalPath(scramble, saved, 0)!.path;
+    const savedTimes = path.moves.map(({ tMs }) => tMs);
+    const lastLayer = legacyLastLayer(path)!;
+    expect(lastLayer.pll).toBe('T-perm');
+
+    const weak = relabelCanonicalPath(scramble, path, [], undefined, null);
+    expect(weak.notationCandidateMatched).toBe(true);
+    expect(weak.notationInferred).toBe(true);
+
+    const settledA = lastLayer.view;
+    const settledB = nearestGrip(gripPose((settledA + 6) % 24));
+    expect(settledB).not.toBe(settledA);
+    const bTime = savedTimes[Math.floor(savedTimes.length / 2)]!;
+    const poses = [0, 50, 100, 150, 200].map((tMs) => pose(tMs, settledA))
+      .concat([-100, -50, 0, 50, 100].map((offset) => pose(bTime + offset, settledB)));
+    const original = structuredClone(path);
+    const result = relabelCanonicalPath(scramble, path, poses, gripPose(settledA), null);
+
+    expect(result.notationCandidateMatched).not.toBe(true);
+    expect(result.notationMoves).toBeUndefined();
+    expect(result.notationInferred).not.toBe(true);
+    expect(result.poseFallbackMoveIndices).toContain(savedTimes.indexOf(bTime));
+    expect(result.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+    expect(result.moves.map(({ move }) => move)).toEqual(path.moves.map(({ move }) => relabelMoveAcrossGrips(move, 0, settledA)));
+    const frame = ROTATIONS[settledA]!.moves;
+    let replayState = applyMoves(path.states[0]!, frame);
+    for (let index = 0; index < result.moves.length; index++) {
+      replayState = applyMoves(replayState, [result.moves[index]!.move]);
+      expect(replayState).toBe(applyMoves(path.states[index + 1]!, frame));
+    }
+    expect(result.canonicalTimesMs).toEqual(savedTimes);
+    expect(result.moves.filter(({ move }) => !['x', 'y', 'z'].includes(move.family)).map(({ endMs }) => endMs))
+      .toEqual(savedTimes);
+    expect(result.replaySolved).toBe(true);
+    expect(path).toEqual(original);
+
+    const agreeingPoses = [0, 50, 100, 150, 200].map((tMs) => pose(tMs, settledA))
+      .concat([-100, -50, 0, 50, 100].map((offset) => pose(bTime + offset, settledA)));
+    const agreeing = relabelCanonicalPath(scramble, path, agreeingPoses, gripPose(settledA), null);
+    expect(agreeing.notationCandidateMatched).toBe(true);
+    expect(agreeing.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+
+    const oneSample = [0, 50, 100, 150, 200].map((tMs) => pose(tMs, settledA))
+      .concat([pose(bTime, settledB)]);
+    const sparse = relabelCanonicalPath(scramble, path, oneSample, gripPose(settledA), null);
+    expect(sparse.notationCandidateMatched).toBe(true);
+    expect(sparse.poseFallbackMoveIndices).toContain(savedTimes.indexOf(bTime));
+    expect(sparse.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+  });
+
+  it('uses local settled evidence to veto a decomposed slice candidate across an occlusion', () => {
+    const steps = algSteps(parseAlg(PLL_ALGS.H!));
+    const expanded = steps.flat();
+    const scramble = formatAlg(invertAlg(expanded));
+    const times = expanded.map((_, i) => (i + 1) * 100);
+    const states = expanded.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(expanded))]);
+    const path: CanonicalVideoPath = {
+      moves: expanded.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })),
+      states,
+      solved: true,
+      startGrip: 0,
+      lastLayer: { from: 0, view: 0, oll: 'OLL skip', pll: 'H-perm', shown: expanded, shownTimes: times },
+    };
+    const weak = relabelCanonicalPath(scramble, path, [], undefined, null);
+    expect(weak.notationCandidateMatched).toBe(true);
+    expect(weak.notationInferred).toBe(true);
+
+    const targetStep = steps.reduce((last, step, index) => step.length > 1 ? index : last, -1);
+    const firstSubturn = steps.slice(0, targetStep).reduce((count, step) => count + step.length, 0);
+    expect(targetStep).toBeGreaterThan(0);
+    const targetTime = times[firstSubturn]!;
+    const settledB = 1;
+    const poses = [0, 50, 100, 150, 200].map((tMs) => pose(tMs, 0))
+      .concat([-100, -50, 0, 50, 100].map((offset) => pose(targetTime + offset, settledB)));
+    const result = relabelCanonicalPath(scramble, path, poses, gripPose(0), null);
+
+    expect(result.poseFallbackMoveIndices).toContain(firstSubturn);
+    expect(result.notationCandidateMatched).not.toBe(true);
+    expect(result.notationMoves).toBeUndefined();
+    expect(result.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+    expect(result.canonicalTimesMs).toEqual(times);
+    expect(result.moves.map(({ endMs }) => endMs).filter((t) => t >= 0)).toEqual(times);
+    expect(result.replaySolved).toBe(true);
+  });
+
+  it('checks a wide-turn candidate against settled local pose samples after an occlusion', () => {
+    const algorithm = parseAlg(OLL_ALGS[1]!);
+    const steps = algSteps(algorithm);
+    const expanded = steps.flat();
+    const scramble = formatAlg(invertAlg(expanded));
+    const times = expanded.map((_, i) => (i + 1) * 100);
+    const states = expanded.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(expanded))]);
+    const path: CanonicalVideoPath = {
+      moves: expanded.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })),
+      states,
+      solved: true,
+      startGrip: 0,
+      lastLayer: { from: 0, view: 0, oll: 'OLL 2', pll: 'PLL skip', shown: expanded, shownTimes: times },
+    };
+    const weak = relabelCanonicalPath(scramble, path, [], undefined, null);
+    expect(weak.notationCandidateMatched).toBe(true);
+    expect(weak.notationInferred).toBe(true);
+
+    const targetStep = algorithm.reduce((last, move, index) => move.family === move.family.toLowerCase() ? index : last, -1);
+    const firstSubturn = steps.slice(0, targetStep).reduce((count, step) => count + step.length, 0);
+    expect(targetStep).toBeGreaterThan(0);
+    expect(algorithm[targetStep]!.family).toMatch(/^[a-z]$/);
+    const targetTime = times[firstSubturn]!;
+    const settledB = 1;
+    const poses = [0, 50, 100, 150, 200].map((tMs) => pose(tMs, 0))
+      .concat([-100, -50, 0, 50, 100].map((offset) => pose(targetTime + offset, settledB)));
+    const result = relabelCanonicalPath(scramble, path, poses, gripPose(0), null);
+
+    expect(result.poseFallbackMoveIndices).toContain(firstSubturn);
+    expect(result.notationCandidateMatched).not.toBe(true);
+    expect(result.notationMoves).toBeUndefined();
+    expect(result.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+    expect(result.canonicalTimesMs).toEqual(times);
+    expect(result.moves.map(({ endMs }) => endMs)).toEqual(times);
+    expect(result.replaySolved).toBe(true);
+  });
+
   it('leaves fixed-grip OLL and Aa PLL macros intact', () => {
     const cases = [
       { alg: `U' ${OLL_ALGS[17]} ${PLL_ALGS.Gd}`, oll: 'OLL 18', pll: 'Gd-perm' },
