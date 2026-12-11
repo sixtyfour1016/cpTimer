@@ -166,7 +166,7 @@ export function aufLeftAtStop(out: DecodeOutput, stopMs: number, observations: F
 const AUF_CHECK_MS = 300;
 const AUF_MARGIN = 4;
 
-export function cameraTimeline(out: DecodeOutput, startMs = 0, grips?: { start: number; moves: number[] }, regripAt?: (lo: number, hi: number, from: number, to: number) => number | undefined, merge = true): { move: Move; tMs: number; rotation: boolean }[] {
+export function cameraTimeline(out: DecodeOutput, startMs = 0, grips?: { start: number; moves: number[] }, regripAt?: (lo: number, hi: number, from: number, to: number) => number | undefined, merge = false): { move: Move; tMs: number; rotation: boolean }[] {
   const res: { move: Move; tMs: number; rotation: boolean }[] = [];
   if (!out.moves.length) return res;
   const ll = out.lastLayer;
@@ -198,10 +198,7 @@ export function cameraTimeline(out: DecodeOutput, startMs = 0, grips?: { start: 
   return merge ? mergeRepeats(res) : res;
 }
 
-/**
- * Merges back-to-back turns of the same layer (L L is L2, D2 D2 is nothing). A solver almost never does
- * that; in a decode it is one turn read twice, or a turn and its undo around a blurred frame.
- */
+/** Optional notation compaction only; never use this for saved transitions with individual timestamps. */
 export function mergeRepeats<T extends { move: Move; tMs: number; rotation: boolean }>(timeline: T[]): T[] {
   const out: T[] = [];
   for (const x of timeline) {

@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import type { Move, MoveAmount, MoveFamily } from '@cube/contracts';
 import { SOLVED_FACELETS } from '@cube/contracts';
-import { applyMoves, ROTATIONS, stripRotations } from '@cube/engine';
+import { applyMoves, formatAlg, invertAlg, OLL_ALGS, parseAlg, PLL_ALGS, ROTATIONS, stripRotations } from '@cube/engine';
 import { CAM } from '../src/decode.js';
 import { cameraTimeline, mergeRepeats, rotationBetween } from '../src/realVideo.js';
 
@@ -36,8 +36,81 @@ describe('camera timeline', () => {
     }));
     const tl = cameraTimeline({ moves, states: [], solved: false, log: [], score: 0 }, 1000);
     expect(tl[0]!.tMs).toBeLessThan(1000);
-    // Same turns, though back-to-back turns of one layer are merged (R R is R2).
+    // Every measured transition and its timestamp remains represented, including repeated face turns.
     expect(applyMoves(SOLVED_FACELETS, stripRotations(tl.map((x) => x.move)))).toBe(applyMoves(SOLVED_FACELETS, moves.map((m) => m.move)));
+  });
+
+  it('preserves same-face quarter turns and their individual transition times by default', () => {
+    const moves = parseAlg("R' R' F F R2");
+    const times = moves.map((_, index) => 100 + index * 100);
+    const initial = applyMoves(SOLVED_FACELETS, invertAlg(moves));
+    const states = moves.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [initial]);
+    const out = {
+      moves: moves.map((move, index) => ({ move, tMs: times[index]!, rot: 0 })),
+      states, solved: true, log: [], score: 0,
+    };
+
+    const timeline = cameraTimeline(out, 0);
+    const turns = timeline.filter(({ rotation }) => !rotation);
+
+    expect(turns.map(({ move }) => move)).toEqual(moves);
+    expect(turns.map(({ tMs }) => tMs)).toEqual(times);
+    let replay = initial;
+    turns.forEach(({ move }, index) => {
+      replay = applyMoves(replay, [move]);
+      expect(replay).toBe(states[index + 1]);
+    });
+  });
+
+  it('does not invent quarter turns when the saved transition is already a half turn', () => {
+    const moves = parseAlg('R2');
+    const initial = applyMoves(SOLVED_FACELETS, invertAlg(moves));
+    const states = moves.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [initial]);
+    const timeline = cameraTimeline({
+      moves: moves.map((move) => ({ move, tMs: 120, rot: 0 })), states, solved: true, log: [], score: 0,
+    }, 0);
+    expect(timeline.map(({ move }) => move)).toEqual(moves);
+    expect(timeline.map(({ tMs }) => tMs)).toEqual([120]);
+  });
+});
+
+describe('fitted last-layer timeline', () => {
+  it('preserves repeated quarter turns in saved OLL and PLL macros with their timestamps', () => {
+    const ollIndex = OLL_ALGS.findIndex((alg) => parseAlg(alg).some(({ amount }) => amount === 2));
+    const pllEntry = Object.entries(PLL_ALGS).find(([, alg]) => parseAlg(alg).some(({ amount }) => amount === 2));
+    expect(ollIndex).toBeGreaterThanOrEqual(0);
+    expect(pllEntry).toBeDefined();
+    const macros = [
+      { oll: `OLL ${ollIndex + 1}`, pll: 'PLL skip', alg: OLL_ALGS[ollIndex]! },
+      { oll: 'OLL skip', pll: `${pllEntry![0]}-perm`, alg: pllEntry![1] },
+    ];
+    for (const macro of macros) {
+      const expanded = parseAlg(macro.alg).flatMap((move) => move.amount === 2 && 'URFDLB'.includes(move.family)
+        ? [{ family: move.family, amount: 1 as const }, { family: move.family, amount: 1 as const }]
+        : [move]);
+      const originalState = applyMoves(SOLVED_FACELETS, parseAlg(macro.alg));
+      expect(applyMoves(SOLVED_FACELETS, expanded)).toBe(originalState);
+      const times = expanded.map((_, index) => 100 + index * 100);
+      const initial = applyMoves(SOLVED_FACELETS, invertAlg(expanded));
+      const states = expanded.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [initial]);
+      const out = {
+        moves: expanded.map((move, index) => ({ move, tMs: times[index]!, rot: 0 })),
+        states,
+        solved: true,
+        log: [],
+        score: 0,
+        lastLayer: { from: 0, view: 0, oll: macro.oll, pll: macro.pll, shown: expanded, shownTimes: times },
+      };
+
+      const timeline = cameraTimeline(out, 0);
+      expect(timeline.map(({ move }) => move)).toEqual(expanded);
+      expect(timeline.map(({ tMs }) => tMs)).toEqual(times);
+      let replay = initial;
+      timeline.forEach(({ move }, index) => {
+        replay = applyMoves(replay, [move]);
+        expect(replay).toBe(states[index + 1]);
+      });
+    }
   });
 });
 
