@@ -11,7 +11,7 @@ import { SolveVideo } from '../camera/SolveVideo.js';
 import { StandaloneReconstructionImport } from '../camera/StandaloneReconstructionImport.js';
 import type { PreviewMode } from '../data/settings.js';
 import { type WideMoves } from '../notation.js';
-import { reconstructionMoveTokens } from './reconstruction-display.js';
+import { reconstructionMoveTokens, standardLastLayerMoves } from './reconstruction-display.js';
 import { describeSetup, findModel } from '../gear/catalogue.js';
 import { describeLubeList, readLubes, withLubes } from '../gear/lubes.js';
 import { useLubes } from '../gear/lubes-store.js';
@@ -86,12 +86,13 @@ interface ReconLine {
  * step that ends at or after it. Moves made during inspection are not part of
  * the solve; they only set the starting orientation (see `startOrientation`).
  */
-function buildReconLines(
+export function buildReconLines(
   record: ReturnType<typeof toSolveRecord>,
   inspection: Reconstruction['moves'],
   steps: readonly Step[],
   wide: WideMoves = 'lower',
   displayMoves: Reconstruction['moves'] = record.moves,
+  standardizeLastLayer = record.source === 'video',
 ): ReconLine[] {
   const pairTags = pairColourTags(record, steps);
   const sorted = [...displayMoves].sort((a, b) => a.startMs - b.startMs);
@@ -107,20 +108,35 @@ function buildReconLines(
     const found = steps.findIndex((s) => s.endMs >= tm.endMs);
     groups[found === -1 ? steps.length - 1 : found]!.push(tm.move);
   }
+  const standardGroups = new Set<number>();
+  let state = record.startState;
+  groups.forEach((group, i) => {
+    const endState = applyMoves(state, group);
+    const step = steps[i]!;
+    if (standardizeLastLayer && record.source === 'video' && (step.step === 'oll' || step.step === 'pll')) {
+      const standard = standardLastLayerMoves(step.step, step.caseName, group, state, endState);
+      if (standard) {
+        groups[i] = standard;
+        standardGroups.add(i);
+      }
+    }
+    // Advance with observed saved moves, so the next phase shares their exact boundary state.
+    state = endState;
+  });
   steps.forEach((s, i) => {
     lines.push({
       key: `${i}-${s.step}`,
       label: stepLabel(s),
       tag: pairTags.get(i) ?? stepCase(s),
       seconds: (s.endMs - s.startMs) / 1000,
-      moves: reconstructionMoveTokens(groups[i]!, wide).join(' '),
+      moves: reconstructionMoveTokens(groups[i]!, wide, !standardGroups.has(i)).join(' '),
     });
   });
   return lines;
 }
 
 /** Plain text for the clipboard: one step per line, `moves // label tag`. */
-const reconText = (lines: readonly ReconLine[]) =>
+export const reconText = (lines: readonly ReconLine[]) =>
   lines.map((l) => `${l.moves} // ${l.label}${l.tag ? ` ${l.tag}` : ''}`.trimStart()).join('\n');
 
 /** Copies `text`, then shows a check and "Copied" for 1.2 s. Reset by remounting (key it on the solve). */
@@ -216,6 +232,7 @@ export function SolveDialog(props: Props) {
           analysis.splits,
           props.wideMoves,
           splitAtPickup(shownSolve.notationMoves ?? shownSolve.reconstruction.moves).moves,
+          Boolean(derivedPresentation),
         )
         : [],
     [shownSolve, record, analysis, props.wideMoves],
