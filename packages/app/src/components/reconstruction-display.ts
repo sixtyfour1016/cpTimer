@@ -4,7 +4,8 @@ import { moveText, type WideMoves } from '../notation.js';
 
 /**
  * Count each notation turn once (including half, wide and slice turns); x/y/z regrips are free.
- * Return the catalog spelling only when that count and the exact saved step endpoint both match.
+ * Return the catalog spelling only when that count and the exact saved step endpoint both match,
+ * including any pre/post AUF and replayable yaw setup inside this step.
  */
 export function standardLastLayerMoves(
   step: 'oll' | 'pll',
@@ -19,10 +20,20 @@ export function standardLastLayerMoves(
     : PLL_ALGS[caseId];
   if (!algorithm) return undefined;
   try {
-    const candidate = parseAlg(algorithm);
     const turns = (moves: readonly Move[]) => moves.filter((move) => !isRotation(move)).length;
-    if (turns(observed) !== turns(candidate)) return undefined;
-    return applyMoves(startState, candidate) === endState ? candidate : undefined;
+    const observedTurns = turns(observed);
+    const aufs = ['', 'U', 'U2', "U'"];
+    const yawSetups = [['', ''], ['y', "y'"], ['y2', 'y2'], ["y'", 'y']] as const;
+    for (const preAuf of aufs) {
+      for (const [yaw, unwindYaw] of yawSetups) {
+        for (const postAuf of aufs) {
+          const candidate = parseAlg([preAuf, yaw, algorithm, unwindYaw, postAuf].filter(Boolean).join(' '));
+          if (turns(candidate) !== observedTurns) continue;
+          if (applyMoves(startState, candidate) === endState) return candidate;
+        }
+      }
+    }
+    return undefined;
   } catch {
     return undefined;
   }

@@ -18,9 +18,51 @@ describe('saved last-layer standard notation', () => {
     expect(standardLastLayerMoves('pll', 'Aa-perm', pll, pllStart, SOLVED)).toEqual(pll);
   });
 
+  it('standardizes a catalog algorithm with a pre-AUF in the same step', () => {
+    const observed = parseAlg(`U ${OLL_ALGS[56]}`);
+    const start = applyMoves(SOLVED, invertAlg(observed));
+
+    const candidate = standardLastLayerMoves('oll', 'OLL 57', observed, start, SOLVED);
+    expect(candidate).toBeDefined();
+    expect(candidate!.filter(({ family }) => !['x', 'y', 'z'].includes(family))).toHaveLength(observed.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length);
+    expect(applyMoves(start, candidate!)).toBe(SOLVED);
+  });
+
+  it('standardizes a post-AUF inside the same step', () => {
+    const observed = parseAlg(`${OLL_ALGS[56]} U'`);
+    const start = applyMoves(SOLVED, invertAlg(observed));
+
+    const candidate = standardLastLayerMoves('oll', 'OLL 57', observed, start, SOLVED);
+    expect(candidate).toBeDefined();
+    expect(candidate!.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length)
+      .toBe(observed.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length);
+    expect(applyMoves(start, candidate!)).toBe(SOLVED);
+  });
+
+  it('standardizes a catalog algorithm executed under a replayable y setup', () => {
+    const observed = parseAlg(`y ${PLL_ALGS.Aa} y'`);
+    const start = applyMoves(SOLVED, invertAlg(observed));
+
+    const candidate = standardLastLayerMoves('pll', 'Aa-perm', observed, start, SOLVED);
+    expect(candidate).toBeDefined();
+    expect(candidate!.filter(({ family }) => family === 'y')).toHaveLength(2);
+    expect(candidate!.filter(({ family }) => !['x', 'y', 'z'].includes(family))).toHaveLength(observed.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length);
+    expect(applyMoves(start, candidate!)).toBe(SOLVED);
+  });
+
+  it('rejects a different exact state in the same AUF-insensitive PLL class', () => {
+    const observed = parseAlg(PLL_ALGS.Aa!);
+    const start = applyMoves(SOLVED, invertAlg(observed));
+    const wrongSharedState = applyMoves(SOLVED, parseAlg('U'));
+
+    expect(wrongSharedState).not.toBe(SOLVED);
+    expect(applyMoves(start, observed)).toBe(SOLVED);
+    expect(standardLastLayerMoves('pll', 'Aa-perm', observed, start, wrongSharedState)).toBeUndefined();
+  });
+
   it('does not standardize endpoint-equivalent sequences with a different turn count', () => {
     const standard = parseAlg(OLL_ALGS[56]!);
-    const padded = [...standard, ...parseAlg("R R'")];
+    const padded = [...standard, ...parseAlg("R R' F F'")];
     expect(applyMoves(SOLVED, padded)).toBe(applyMoves(SOLVED, standard));
     const start = applyMoves(SOLVED, invertAlg(standard));
     expect(standardLastLayerMoves('oll', 'OLL 57', padded, start, applyMoves(start, standard))).toBeUndefined();
@@ -36,23 +78,28 @@ describe('saved last-layer standard notation', () => {
     expect(standardLastLayerMoves('pll', 'Aa-perm', wrong, start, applyMoves(start, wrong))).toBeUndefined();
   });
 
-  it('keeps OLL 57 and Aa user sequences only when each independently meets both gates', () => {
+  it('checks the exact OLL 57 and Aa user strings against every AUF/yaw variant', () => {
     const reported = [
       { step: 'oll' as const, caseName: 'OLL 57', alg: "U' R U R' U' R' L F R F' L'", standard: OLL_ALGS[56]! },
       { step: 'pll' as const, caseName: 'Aa-perm', alg: "U' R2 F2 R' B' R F2 R2' R' R2 B R'", standard: PLL_ALGS.Aa! },
     ];
+    const aufs = ['', 'U', 'U2', "U'"];
+    const yawSetups = [['', ''], ['y', "y'"], ['y2', 'y2'], ["y'", 'y']] as const;
     for (const item of reported) {
       const observed = parseAlg(item.alg);
-      const standard = parseAlg(item.standard);
-      const start = applyMoves(SOLVED, invertAlg(standard));
-      const observedEnd = applyMoves(start, observed);
-      const standardEnd = applyMoves(start, standard);
-      const sameTurnCount = observed.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length
-        === standard.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length;
-      const sameFullEffect = observedEnd === standardEnd;
-      expect(sameTurnCount).toBe(false);
-      expect(sameFullEffect).toBe(false);
-      expect(standardLastLayerMoves(item.step, item.caseName, observed, start, observedEnd)).toBeUndefined();
+      const observedTurns = observed.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length;
+      const observedEffect = applyMoves(SOLVED, observed);
+      const eligible = aufs.flatMap((preAuf) => yawSetups.flatMap(([yaw, unwindYaw]) => aufs.map((postAuf) => {
+        const candidate = parseAlg([preAuf, yaw, item.standard, unwindYaw, postAuf].filter(Boolean).join(' '));
+        const turns = candidate.filter(({ family }) => !['x', 'y', 'z'].includes(family)).length;
+        return turns === observedTurns && applyMoves(SOLVED, candidate) === observedEffect ? formatAlg(candidate) : undefined;
+      }))).filter((candidate): candidate is string => candidate !== undefined);
+      expect(observedTurns).toBe(item.step === 'oll' ? 11 : 12);
+      expect(eligible).toHaveLength(item.step === 'oll' ? 2 : 0);
+      const start = applyMoves(SOLVED, invertAlg(observed));
+      const normalized = standardLastLayerMoves(item.step, item.caseName, observed, start, SOLVED);
+      expect(normalized !== undefined).toBe(item.step === 'oll');
+      if (normalized) expect(applyMoves(start, normalized)).toBe(SOLVED);
     }
   });
 
