@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
-import type { Move } from '@cube/contracts';
-import { applyMoves, invertAlg, isSolved, moveState, parseAlg, ROTATIONS, solvedState, statesEqual } from '@cube/engine';
+import { SOLVED_FACELETS, type Move } from '@cube/contracts';
+import { applyMoves, formatAlg, invertAlg, isSolved, moveState, OLL_ALGS, parseAlg, PLL_ALGS, ROTATIONS, solvedState, statesEqual } from '@cube/engine';
 import { cameraMove } from '@cube/decoder';
 import { moveText } from '../src/notation.js';
 import type { SolveRow } from '../src/data/db.js';
@@ -64,6 +64,78 @@ describe('canonical POV relabeling', () => {
     expect(side.poseFallbackMoveIndices).toEqual([0, 1, 2]);
   });
 
+  it('keeps a gradual PLL x-prime regrip and every saved E turn inside a fitted last layer', () => {
+    const alg = parseAlg("U' R B' R' F R B R' F' R B R' F R B' R' F'");
+    const body = alg.slice(1);
+    const macro = parseAlg("x' R U' R' D R U R' D' R U R' D R U' R' D' x");
+    expect(statesEqual(applyMoves(solvedState(), body), applyMoves(solvedState(), macro))).toBe(true);
+
+    const xPrimeGrip = ROTATIONS.findIndex(({ moves }) => moves.length === 1 && moves[0]?.family === 'x' && moves[0]?.amount === -1);
+    expect(xPrimeGrip).toBeGreaterThan(0);
+    const scramble = formatAlg(invertAlg(alg));
+    const times = [100, 200, 300, 400, 500, 600, 1100, ...Array.from({ length: alg.length - 7 }, (_, i) => 1200 + i * 100)];
+    const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(alg))]);
+    const path: CanonicalVideoPath = {
+      moves: alg.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })),
+      states,
+      solved: true,
+      startGrip: 0,
+      lastLayer: { from: 1, view: 0, oll: 'OLL', pll: 'E', shown: body, shownTimes: times.slice(1) },
+    };
+    const poses: PoseSample[] = [0, 100, 200, 300, 400, 500, 600].map((tMs) => pose(tMs, 0));
+    for (const [tMs, progress] of [[650, 1 / 8], [750, 3 / 8], [850, 5 / 8], [950, 7 / 8], [1000, 1]] as const) {
+      poses.push({ tMs, q: mix(gripPose(0), gripPose(xPrimeGrip), progress) });
+    }
+    poses.push(...[1050, 1100, 1150].map((tMs) => pose(tMs, xPrimeGrip)));
+    poses.push(...times.slice(7).map((tMs) => pose(tMs, xPrimeGrip)));
+
+    const result = relabelCanonicalPath(scramble, path, poses, gripPose(0), null);
+    const rotations = result.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family));
+    expect(rotations.map(({ move }) => move)).toEqual([{ family: 'x', amount: -1 }]);
+    expect(result.poseFallbackMoveIndices).toEqual([]);
+    expect(result.canonicalTimesMs).toEqual(times);
+    expect(result.moves.filter(({ move }) => !['x', 'y', 'z'].includes(move.family)).map(({ endMs }) => endMs)).toEqual(times);
+    expect(result.replaySolved).toBe(true);
+
+    let replay = applyMoves(SOLVED_FACELETS, invertAlg(alg));
+    let turnIndex = 0;
+    for (const { move } of result.moves) {
+      replay = applyMoves(replay, [move]);
+      if (['x', 'y', 'z'].includes(move.family)) continue;
+      const expected = turnIndex < 6 ? states[turnIndex + 1]! : applyMoves(states[turnIndex + 1]!, ROTATIONS[xPrimeGrip]!.moves);
+      expect(replay).toBe(expected);
+      turnIndex++;
+    }
+    expect(turnIndex).toBe(alg.length);
+  });
+
+  it('leaves fixed-grip OLL and Aa PLL macros intact', () => {
+    const cases = [
+      { alg: `U' ${OLL_ALGS[17]} ${PLL_ALGS.Gd}`, oll: 'OLL 18', pll: 'Gd-perm' },
+      { alg: PLL_ALGS.Aa!, oll: 'OLL skip', pll: 'Aa-perm' },
+    ];
+    for (const { alg: source, oll, pll } of cases) {
+      const alg = parseAlg(source);
+      const times = alg.map((_, i) => (i + 1) * 100);
+      const scramble = formatAlg(invertAlg(alg));
+      const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [applyMoves(SOLVED_FACELETS, invertAlg(alg))]);
+      const path: CanonicalVideoPath = {
+        moves: alg.map((move, i) => ({ move, tMs: times[i]!, rot: 0 })),
+        states,
+        solved: true,
+        startGrip: 0,
+        lastLayer: { from: 0, view: 0, oll, pll, shown: alg, shownTimes: times },
+      };
+      const poses = Array.from({ length: (times.at(-1)! + 100) / 50 + 1 }, (_, i) => pose(i * 50, 0));
+      const result = relabelCanonicalPath(scramble, path, poses, gripPose(0), null);
+
+      expect(formatAlg(result.moves.map(({ move }) => move))).toBe(formatAlg(alg));
+      expect(result.moves.map(({ endMs }) => endMs)).toEqual(times);
+      expect(result.poseFallbackMoveIndices).toEqual([]);
+      expect(result.replaySolved).toBe(true);
+    }
+  });
+
   it('uses a calibrated track to expose a discrete mid-solve regrip, never as a face transition', () => {
     const otherGrip = nearestGrip(gripPose(11));
     const poses = [0, 80, 150, 190, 250, 290].map((t) => pose(t, 0)).concat([330, 380, 430, 470].map((t) => pose(t, otherGrip)));
@@ -74,6 +146,17 @@ describe('canonical POV relabeling', () => {
     expect(result.moves.some((m) => m.endMs > 260 && m.endMs < 410 && ['x', 'y', 'z'].includes(m.move.family))).toBe(true);
     expect(result.canonicalTimesMs).toEqual([120, 260, 410]);
     expect(replayMovesSolve(scramble, result.moves.map((m) => m.move))).toBe(true);
+  });
+
+  it('does not turn a one-frame grip excursion into a saved notation regrip', () => {
+    const transientGrip = nearestGrip(gripPose(11));
+    const poses = [0, 80, 120, 180, 210].map((tMs) => pose(tMs, 0))
+      .concat([pose(260, transientGrip)], [280, 320, 410, 470].map((tMs) => pose(tMs, 0)));
+    const result = relabelCanonicalPath(scramble, canonical, poses, gripPose(0), null);
+
+    expect(result.moves.filter(({ move }) => ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+    expect(result.poseFallbackMoveIndices).toContain(1);
+    expect(result.replaySolved).toBe(true);
   });
 
   it('marks moves without calibrated pose samples and keeps the prior grip instead of inferring tilt rotations', () => {

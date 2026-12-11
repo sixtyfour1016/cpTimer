@@ -158,20 +158,26 @@ function stableNotationGrip(track: readonly PoseSample[], tMs: number): number |
   if (nearestGrip(before) !== grip) return undefined;
   return gripClose(before, grip) && gripClose(at, grip) ? grip : undefined;
 }
-/** A notation rotation needs an abrupt, persistent transition between two discrete holds. */
+/** A notation rotation needs a continuous, bounded transition between two settled discrete holds. */
 function discreteRegripTime(track: readonly PoseSample[], lo: number, hi: number, from: number, to: number): number | undefined {
   const samples = track.filter(({ tMs }) => tMs >= lo - 100 && tMs <= hi + 160);
-  for (let i = 1; i < samples.length; i++) {
-    const a = samples[i - 1]!, b = samples[i]!;
-    const dt = b.tMs - a.tMs;
-    if (a.tMs < lo || b.tMs > hi || dt <= 0 || dt > 120 || !gripClose(a.q, from)) continue;
-    const dot = Math.min(1, Math.abs(a.q[0] * b.q[0] + a.q[1] * b.q[1] + a.q[2] * b.q[2] + a.q[3] * b.q[3]));
-    if (2 * Math.acos(dot) < 30 * Math.PI / 180) continue;
-    const settled = samples.filter((s) => s.tMs >= b.tMs && s.tMs <= b.tMs + 160 && gripClose(s.q, to));
-    if (settled.length < 2) continue;
-    return regripTime(track, a.tMs, b.tMs, gripPose(from), gripPose(to)) ?? (a.tMs + b.tMs) / 2;
+  const time = regripTime(track, lo, hi, gripPose(from), gripPose(to));
+  if (time === undefined) return undefined;
+  let sourceIndex = -1;
+  for (let i = 0; i < samples.length; i++) {
+    const sample = samples[i]!;
+    if (sample.tMs <= time && sample.tMs >= lo - 100 && gripClose(sample.q, from)) sourceIndex = i;
   }
-  return undefined;
+  if (sourceIndex < 0) return undefined;
+  const settled = samples.slice(sourceIndex + 1).filter((sample) => sample.tMs >= time && sample.tMs <= hi + 160 && gripClose(sample.q, to));
+  if (settled.length < 2) return undefined;
+  let previous = samples[sourceIndex]!;
+  for (const sample of samples.slice(sourceIndex + 1).filter(({ tMs }) => tMs <= settled[1]!.tMs)) {
+    const dt = sample.tMs - previous.tMs;
+    if (dt <= 0 || dt > 180) return undefined;
+    previous = sample;
+  }
+  return time;
 }
 
 /** Convert saved state transitions into solver notation without reading video or invoking search. */
@@ -205,10 +211,12 @@ export function relabelCanonicalPath(
     return hold;
   });
 
-  // Deliberately re-present the fixed-frame transitions, not the old POV's algorithm labels.
-  // This also avoids turning a continuous pose change into a layer turn.
+  // Keep the fitted notation macro when the pose stays on one hold. If the measured hold changes inside
+  // that macro, replay each saved fixed-frame transition instead; the macro's single `view` would erase it.
   const targetLastLayerGrip = canonical.lastLayer ? moves[canonical.lastLayer.from] ?? start : undefined;
-  const lastLayer = canonical.lastLayer && targetLastLayerGrip !== undefined
+  const gripChangesDuringLastLayer = canonical.lastLayer && targetLastLayerGrip !== undefined
+    && moves.slice(canonical.lastLayer.from).some((grip) => grip !== targetLastLayerGrip);
+  const lastLayer = canonical.lastLayer && targetLastLayerGrip !== undefined && !gripChangesDuringLastLayer
     ? { ...canonical.lastLayer, view: targetLastLayerGrip, shown: canonical.lastLayer.shown.map((move) => relabelMoveAcrossGrips(move, canonical.lastLayer!.view, targetLastLayerGrip)) }
     : undefined;
   const out: DecodeOutput = {
