@@ -74,6 +74,77 @@ it('does not turn a held F2L trajectory into x regrips when continuous pitch mak
   expect(calibratedOnly.replaySolved).toBe(true);
 });
 
+it('uses solve-wide evidence to recover a settled y regrip after a long pose gap', () => {
+  const yellowUp = gripFor('D', 'F');
+  const changedFrontGrip = gripFor('D', 'R');
+  const alg = Array.from({ length: 15 }, () => pairAlg).flat();
+  const longScramble = formatAlg(invertAlg(alg));
+  const initialState = applyMoves(SOLVED, parseAlg(longScramble));
+  const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [initialState]);
+  const longPath: CanonicalVideoPath = {
+    moves: alg.map((move, index) => ({ move, tMs: (index + 1) * 100, rot: 0 })),
+    states,
+    solved: true,
+    startGrip: 0,
+    referenceTop: 'D',
+  };
+  const pitch = (grip: number) => tilted(grip, 88);
+  const start = new Quaternion(...pitch(yellowUp));
+  const end = start.clone()
+    .multiply(new Quaternion(...gripPose(yellowUp)).invert())
+    .multiply(new Quaternion(...gripPose(changedFrontGrip)))
+    .toArray() as PoseSample['q'];
+  const poses: PoseSample[] = [
+    ...[0, 50, 100, 150, 200].map((tMs) => ({ tMs, q: pitch(yellowUp) })),
+    ...[[250, .2], [300, .4], [350, .6], [400, .8], [450, 1]]
+      .map(([tMs, progress]) => ({ tMs: tMs!, q: mix(start.toArray() as PoseSample['q'], end, progress!) })),
+    ...Array.from({ length: 20 }, (_, i) => 5100 + i * 50).map((tMs) => ({ tMs, q: end })),
+  ];
+
+  const result = relabelCanonicalPath(longScramble, longPath, poses, gripPose(yellowUp), null);
+  const activeMoves = result.moves.filter(({ endMs, move }) => endMs >= 0 && !['x', 'y', 'z'].includes(move.family));
+  expect(activeMoves.slice(0, 3).map(({ move }) => move)).toEqual(
+    alg.slice(0, 3).map((move) => cameraMove(move, yellowUp)),
+  );
+  expect(activeMoves.slice(3).map(({ move }) => move)).toEqual(
+    alg.slice(3).map((move) => cameraMove(move, changedFrontGrip)),
+  );
+  expect(result.poseFallbackMoveIndices).toEqual([2]);
+  expect(result.canonicalTimesMs).toEqual(longPath.moves.map(({ tMs }) => tMs));
+  expect(activeMoves.map(({ endMs }) => endMs)).toEqual(longPath.moves.map(({ tMs }) => tMs));
+  expect(result.replaySolved).toBe(true);
+});
+
+it('keeps a long unobserved grip change unresolved instead of guessing the missing regrip', () => {
+  const yellowUp = gripFor('D', 'F');
+  const changedFrontGrip = gripFor('D', 'R');
+  const alg = Array.from({ length: 15 }, () => pairAlg).flat();
+  const longScramble = formatAlg(invertAlg(alg));
+  const initialState = applyMoves(SOLVED, parseAlg(longScramble));
+  const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [initialState]);
+  const longPath: CanonicalVideoPath = {
+    moves: alg.map((move, index) => ({ move, tMs: (index + 1) * 100, rot: 0 })),
+    states,
+    solved: true,
+    startGrip: 0,
+    referenceTop: 'D',
+  };
+  const poses: PoseSample[] = [
+    ...[0, 50, 100].map((tMs) => ({ tMs, q: gripPose(yellowUp) })),
+    ...Array.from({ length: 20 }, (_, i) => 5100 + i * 50).map((tMs) => ({ tMs, q: gripPose(changedFrontGrip) })),
+  ];
+
+  const result = relabelCanonicalPath(longScramble, longPath, poses, gripPose(yellowUp), null);
+  expect(result.poseFallbackMoveIndices.length).toBeGreaterThan(47);
+  expect(result.moves.filter(({ endMs, move }) => endMs >= 0 && ['x', 'y', 'z'].includes(move.family))).toEqual([]);
+  expect(result.moves.filter(({ endMs, move }) => endMs >= 0 && !['x', 'y', 'z'].includes(move.family))
+    .map(({ move }) => move)).toEqual(alg.map((move) => cameraMove(move, yellowUp)));
+  expect(result.canonicalTimesMs).toEqual(longPath.moves.map(({ tMs }) => tMs));
+  expect(result.moves.filter(({ endMs }) => endMs >= 0).map(({ endMs }) => endMs))
+    .toEqual(longPath.moves.map(({ tMs }) => tMs));
+  expect(result.replaySolved).toBe(true);
+});
+
 it('follows a settled y regrip while keeping yellow up and changing the front face', () => {
   const yellowUp = gripFor('D', 'F');
   const unchangedFront = gripOf(gripPose(yellowUp)).front;

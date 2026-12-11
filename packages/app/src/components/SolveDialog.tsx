@@ -24,6 +24,7 @@ import { CuberPovSetup } from './CuberPovSetup.js';
 import { CENTRE_COLOUR, combine, gripOf, poseAt } from '../cube3d/pov.js';
 import { pairColourTags } from './pair-colours.js';
 import { legacyMovesToCanonicalPath, relabelCanonicalPath } from '../camera/canonical-pov.js';
+import { deriveSavedReconstructionPresentation } from './saved-reconstruction-presentation.js';
 import './SolveDialog.css';
 const ExportVideoDialog = lazy(() => import('./ExportVideoDialog.js').then(m => ({ default: m.ExportVideoDialog })));
 
@@ -171,19 +172,17 @@ export function SolveDialog(props: Props) {
   const reconstructed = solve?.reconstruction ? { ...solve, reconstruction: solve.reconstruction } : null;
   const video = useLiveQuery(() => (solve ? db.videos.get(solve.id) : undefined), [solve?.id]);
   const selectedAlgs = useLiveQuery(() => db.algSheet.toArray(), []);
-  const derivedNotation = useMemo(() => {
-    if (!solve?.reconstruction || solve.notationMoves || solve.reconstruction.source !== 'video') return undefined;
+  const derivedPresentation = useMemo(() => {
+    if (!solve?.reconstruction) return undefined;
     const startMs = video?.markers.startMs ?? 0;
-    const canonical = solve.canonicalVideoPath ?? legacyMovesToCanonicalPath(solve.scramble, solve.reconstruction.moves, startMs)?.path;
-    if (!canonical) return undefined;
     const ownAlgs = (selectedAlgs ?? []).filter((entry) => entry.alg?.trim()).map((entry) => ({ caseId: entry.caseId, alg: entry.alg!.trim() }));
-    const result = relabelCanonicalPath(solve.scramble, canonical, solve.cameraPoses ?? [], solve.cuberPov, solve.povTransform, 0.9, startMs, ownAlgs);
-    return result.notationMoves ? result : undefined;
+    return deriveSavedReconstructionPresentation(solve, startMs, ownAlgs);
   }, [solve, video?.markers.startMs, selectedAlgs]);
-  const shownSolve = solve && derivedNotation ? {
+  const shownSolve = solve && derivedPresentation ? {
     ...solve,
-    notationMoves: derivedNotation.notationMoves,
-    povRelabelStatus: { mode: derivedNotation.notationInferred ? 'notation-inferred' as const : 'current' as const, fallbackMoveIndices: derivedNotation.poseFallbackMoveIndices },
+    reconstruction: { ...solve.reconstruction!, moves: derivedPresentation.moves },
+    notationMoves: derivedPresentation.result.notationMoves,
+    povRelabelStatus: derivedPresentation.status,
   } : solve;
   const gradeResult=props.personalGrade;
   const [setupId, setSetupId] = useState<string>();

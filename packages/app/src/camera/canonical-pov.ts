@@ -459,23 +459,55 @@ export function relabelCanonicalPath(
   const gripTrack = notationGripTrack(track, anchor, start);
 
   let hold = start;
-  let previousMoveMs = startMs;
-  const poseFallbackMoveIndices: number[] = [];
-  const moves = canonical.moves.map(({ tMs }, index) => {
+  // Keep the last pose-confirmed move as the regrip-search anchor across fallback spans.
+  // Advancing this on every uncertain move can discard a real regrip observed earlier in the gap.
+  let lastReliableMoveMs = startMs;
+  let lastReliableMoveIndex = -1;
+  const poseFallbackMoveIndices = new Set<number>();
+  const moves: number[] = [];
+  const resolveGapAfterRegrip = (regripMs: number, nextGrip: number, through: number) => {
+    for (let gapIndex = lastReliableMoveIndex + 1; gapIndex < through; gapIndex++) {
+      if (canonical.moves[gapIndex]!.tMs - startMs >= regripMs) {
+        moves[gapIndex] = nextGrip;
+        poseFallbackMoveIndices.delete(gapIndex);
+      }
+    }
+  };
+  canonical.moves.forEach(({ tMs }, index) => {
     const relativeMs = tMs - startMs;
     const measured = stableNotationGrip(gripTrack, relativeMs);
     const rawMeasured = stableNotationGrip(track, relativeMs);
-    if (measured === undefined) poseFallbackMoveIndices.push(index);
+    if (measured === undefined) poseFallbackMoveIndices.add(index);
     else if (measured !== hold) {
-      if (discreteRegripTime(gripTrack, previousMoveMs - startMs, relativeMs, hold, measured) !== undefined) hold = measured;
-      else if (rawMeasured !== undefined && quickDiscreteRegripTime(track, previousMoveMs - startMs, relativeMs, hold, rawMeasured) !== undefined) hold = rawMeasured;
-      else poseFallbackMoveIndices.push(index);
+      const regripAt = discreteRegripTime(gripTrack, lastReliableMoveMs - startMs, relativeMs, hold, measured);
+      if (regripAt !== undefined) {
+        resolveGapAfterRegrip(regripAt, measured, index);
+        hold = measured;
+        lastReliableMoveMs = tMs;
+        lastReliableMoveIndex = index;
+      } else {
+        const rawRegripAt = rawMeasured === undefined ? undefined
+          : quickDiscreteRegripTime(track, lastReliableMoveMs - startMs, relativeMs, hold, rawMeasured);
+        if (rawRegripAt !== undefined && rawMeasured !== undefined) {
+          resolveGapAfterRegrip(rawRegripAt, rawMeasured, index);
+          hold = rawMeasured;
+          lastReliableMoveMs = tMs;
+          lastReliableMoveIndex = index;
+        } else poseFallbackMoveIndices.add(index);
+      }
     } else if (rawMeasured !== undefined && rawMeasured !== hold) {
-      if (quickDiscreteRegripTime(track, previousMoveMs - startMs, relativeMs, hold, rawMeasured) !== undefined) hold = rawMeasured;
-      else poseFallbackMoveIndices.push(index);
+      const regripAt = quickDiscreteRegripTime(track, lastReliableMoveMs - startMs, relativeMs, hold, rawMeasured);
+      if (regripAt !== undefined) {
+        resolveGapAfterRegrip(regripAt, rawMeasured, index);
+        hold = rawMeasured;
+        lastReliableMoveMs = tMs;
+        lastReliableMoveIndex = index;
+      } else poseFallbackMoveIndices.add(index);
+    } else {
+      lastReliableMoveMs = tMs;
+      lastReliableMoveIndex = index;
     }
-    previousMoveMs = tMs;
-    return hold;
+    moves[index] = hold;
   });
 
   // Keep the fitted notation macro when the pose stays on one hold. If the measured hold changes inside
@@ -524,7 +556,8 @@ export function relabelCanonicalPath(
   const recognizedLastLayer = canonical.lastLayer ?? inferredLegacyLastLayer;
   const recognitionPath = recognizedLastLayer ? { ...canonical, lastLayer: recognizedLastLayer } : canonical;
   const llFrom = recognizedLastLayer?.from;
-  const hasWeakLastLayerPose = llFrom !== undefined && poseFallbackMoveIndices.some((index) => index >= llFrom);
+  const hasWeakLastLayerPose = llFrom !== undefined && poseFallbackMoveIndices.size > 0
+    && [...poseFallbackMoveIndices].some((index) => index >= llFrom);
   if (llFrom !== undefined && llFrom < canonical.moves.length && hasWeakLastLayerPose) {
     const initialGrip = moves[llFrom] ?? start;
     const settledPoseEvidence = canonical.moves.map(({ tMs }) => settledLocalNotationGrip(track, tMs - startMs));
@@ -548,7 +581,7 @@ export function relabelCanonicalPath(
             if (localPose !== turn.grip) return true;
             continue;
           }
-          if (!poseFallbackMoveIndices.includes(moveIndex) && moves[moveIndex] !== turn.grip) return true;
+          if (!poseFallbackMoveIndices.has(moveIndex) && moves[moveIndex] !== turn.grip) return true;
         }
         return false;
       });
@@ -577,6 +610,6 @@ export function relabelCanonicalPath(
     ...(notationMoves ? { notationInferred } : {}),
     replaySolved,
     canonicalTimesMs: canonical.moves.map(({ tMs }) => tMs),
-    poseFallbackMoveIndices,
+    poseFallbackMoveIndices: [...poseFallbackMoveIndices].sort((a, b) => a - b),
   };
 }
