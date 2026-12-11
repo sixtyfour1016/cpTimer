@@ -1,4 +1,4 @@
-import { FACES, type Face, type Move, type MoveFamily, type TimedMove } from '@cube/contracts';
+import { FACES, SOLVED_FACELETS, type Face, type Move, type MoveFamily, type TimedMove } from '@cube/contracts';
 import { applyMoves, classifyOll, classifyPll, fromFacelets, invertAlg, isRotation, isSolved, moveState, multiply, orientationOf, parseAlg, reframe, ROTATIONS, statesEqual, OLL_ALGS, PLL_ALGS } from '@cube/engine';
 import { CAM, algSteps, cameraTimeline, rotationBetween, type DecodeOutput } from '@cube/decoder';
 import { scrambledFacelets } from '@cube/timer';
@@ -25,6 +25,8 @@ export interface RelabeledCanonicalPath {
   moves: TimedMove[];
   /** Optional conventional notation; separate from the move stream used to animate the saved cube pose. */
   notationMoves?: TimedMove[];
+  /** True only when a known last-layer algorithm matched every saved transition and reliable pose evidence. */
+  notationCandidateMatched?: boolean;
   /** True only when a known case algorithm replaced weak-pose notation, never a measured grip. */
   notationInferred?: boolean;
   replaySolved: boolean;
@@ -55,6 +57,20 @@ interface CandidateTurn { move: Move; first: number; last: number; grip: number 
 function gripAfterRotation(grip: number, move: Move): number {
   const target = multiply(ROTATIONS[grip]!.state, moveState(move));
   return ROTATIONS.findIndex((rotation) => statesEqual(rotation.state, target));
+}
+
+function gripFromFacelets(facelets: string): number {
+  const orientation = orientationOf(fromFacelets(facelets));
+  return ROTATIONS.findIndex(({ state: rotated }) => {
+    const candidate = orientationOf(rotated);
+    return candidate.up === orientation.up && candidate.front === orientation.front;
+  });
+}
+
+function gripAfterMove(grip: number, move: Move): number {
+  if (FACES.includes(move.family as Face)) return grip;
+  const orientedSolved = applyMoves(SOLVED_FACELETS, ROTATIONS[grip]!.moves);
+  return gripFromFacelets(applyMoves(orientedSolved, [move]));
 }
 
 function knownLastLayerCandidates(
@@ -99,7 +115,7 @@ function f2lSolvedOnD(facelets: string): boolean {
 }
 
 /** Recover only the case labels needed for notation matching from an exact legacy replay. */
-function legacyLastLayer(canonical: CanonicalVideoPath): NonNullable<CanonicalVideoPath['lastLayer']> | undefined {
+export function legacyLastLayer(canonical: CanonicalVideoPath): NonNullable<CanonicalVideoPath['lastLayer']> | undefined {
   if (canonical.origin !== 'saved-legacy-notation' || canonical.states.length < canonical.moves.length + 1) return undefined;
   for (let from = 0; from < canonical.states.length; from++) for (const [view, rotation] of ROTATIONS.entries()) {
     let facelets: string;
@@ -113,12 +129,20 @@ function legacyLastLayer(canonical: CanonicalVideoPath): NonNullable<CanonicalVi
       let pllCase: string | null = null;
       if (ollCase === 0) pllCase = classifyPll(normalized);
       else {
-        const oll = parseAlg(OLL_ALGS[ollCase - 1]!);
-        for (let pre = 0; pre < 4 && pllCase === null; pre++) {
-          const after = applyMoves(facelets, [...auf(pre), ...oll]);
-          const state = reframe(fromFacelets(after), { D: 'D' });
-          if (state) pllCase = classifyPll(state);
+        // The stock OLL table algorithm can leave a different permutation from the saved OLL.
+        // Classify the actual oriented intermediate state reached by the saved transitions instead.
+        let solvedAuf: string | null = null;
+        for (let at = from + 1; at < canonical.states.length; at++) {
+          const intermediate = applyMoves(canonical.states[at]!, rotation.moves);
+          if (!f2lSolvedOnD(intermediate)) continue;
+          const oriented = reframe(fromFacelets(intermediate), { D: 'D' });
+          if (!oriented || classifyOll(oriented) !== 0) continue;
+          const actualPll = classifyPll(oriented);
+          if (!actualPll) continue;
+          if (actualPll !== 'solved') { pllCase = actualPll; break; }
+          solvedAuf ??= actualPll;
         }
+        pllCase ??= solvedAuf;
       }
       if (pllCase === null) continue;
       const pll = pllCase === 'solved' ? 'PLL skip' : PLL_ALGS[pllCase] ? `${pllCase}-perm` : '';
@@ -145,29 +169,43 @@ function matchSavedLastLayer(
   let cursor = from;
   let grip = initialGrip;
   const turns: CandidateTurn[] = [];
-  for (const move of candidate) {
+  const legacySteps = canonical.origin === 'saved-legacy-notation';
+  for (let moveIndex = 0; moveIndex < candidate.length; moveIndex++) {
+    const move = candidate[moveIndex]!;
+    const fixedMove = relabelMoveAcrossGrips(move, grip, 0);
     if (isRotationFamily(move)) {
       const nextGrip = gripAfterRotation(grip, move);
       if (nextGrip < 0) return undefined;
       // Preserve an explicitly saved whole-cube rotation if it is present; inferred algorithm rotations
       // otherwise affect notation only and never consume or mutate a saved physical transition.
       const saved = canonical.moves[cursor]?.move;
-      if (saved && isRotationFamily(saved) && sameMove(saved, move)
-        && applyMoves(canonical.states[cursor]!, [move]) === canonical.states[cursor + 1]) cursor++;
+      if (saved && isRotationFamily(saved) && sameMove(saved, fixedMove)
+        && applyMoves(canonical.states[cursor]!, [fixedMove]) === canonical.states[cursor + 1]) cursor++;
       grip = nextGrip;
       continue;
     }
-    const fixed = relabelMoveAcrossGrips(move, grip, 0);
-    const parts = algSteps([fixed]).flat().filter((part) => !isRotationFamily(part));
+    let parts: Move[];
+    try {
+      parts = (algSteps([legacySteps ? move : fixedMove])[0] ?? [])
+        .map((part) => legacySteps ? relabelMoveAcrossGrips(part, grip, 0) : part)
+        .filter((part) => !isRotationFamily(part));
+    } catch { return undefined; }
     if (!parts.length) return undefined;
     const first = cursor;
-    for (const part of parts) {
-      const saved = canonical.moves[cursor]?.move;
-      if (!saved || isRotationFamily(saved) || cursor >= end) return undefined;
-      if (applyMoves(canonical.states[cursor]!, [part]) !== canonical.states[cursor + 1]) return undefined;
-      cursor++;
+    if (cursor + parts.length > end) return undefined;
+    for (let offset = 0; offset < parts.length; offset++) {
+      const saved = canonical.moves[cursor + offset]?.move;
+      if (!saved || isRotationFamily(saved)) return undefined;
     }
+    // A slice or wide token can be split into several fixed-frame subturns in either
+    // equivalent order. Match its complete saved-state interval, then pose-check every
+    // underlying transition via CandidateTurn.first..last below.
+    if (applyMoves(canonical.states[cursor]!, parts) !== canonical.states[cursor + parts.length]) return undefined;
+    cursor += parts.length;
     turns.push({ move, first, last: cursor - 1, grip });
+    // Wide and slice turns carry an implicit frame rotation in saved legacy notation.
+    // Keep matching subsequent local moves in the same grip that legacy replay recovered.
+    grip = gripAfterMove(grip, move);
   }
   return cursor === end ? turns : undefined;
 }
@@ -253,13 +291,7 @@ export function legacyMovesToCanonicalPath(
       if (!rotation) throw new Error('Unknown cube frame');
       return applyMoves(state, invertAlg(rotation.moves));
     };
-    const gripFor = (state: string) => {
-      const orientation = orientationOf(fromFacelets(state));
-      return ROTATIONS.findIndex(({ state: rotated }) => {
-        const candidate = orientationOf(rotated);
-        return candidate.up === orientation.up && candidate.front === orientation.front;
-      });
-    };
+    const gripFor = (state: string) => gripFromFacelets(state);
 
     for (const timed of legacyMoves) {
       const { move, endMs } = timed;
@@ -409,37 +441,46 @@ export function relabelCanonicalPath(
   catch { replaySolved = false; }
 
   let notationMoves: TimedMove[] | undefined;
+  let notationCandidateMatched = false;
   let notationInferred = false;
-  const recognizedLastLayer = canonical.lastLayer ?? legacyLastLayer(canonical);
+  const inferredLegacyLastLayer = canonical.lastLayer ? undefined : legacyLastLayer(canonical);
+  const recognizedLastLayer = canonical.lastLayer ?? inferredLegacyLastLayer;
   const recognitionPath = recognizedLastLayer ? { ...canonical, lastLayer: recognizedLastLayer } : canonical;
   const llFrom = recognizedLastLayer?.from;
   const hasWeakLastLayerPose = llFrom !== undefined && poseFallbackMoveIndices.some((index) => index >= llFrom);
-  if (llFrom !== undefined && llFrom < canonical.moves.length) {
+  if (llFrom !== undefined && llFrom < canonical.moves.length && hasWeakLastLayerPose) {
     const initialGrip = moves[llFrom] ?? start;
     const prefix: TimedMove[] = [];
     let physicalPrefix = 0;
     for (const item of timed) {
-      if (physicalPrefix >= llFrom) break;
+      // Preserve the saved start-grip rotation even when last-layer recognition begins at move zero.
+      if (!isRotation(item.move) && physicalPrefix >= llFrom) break;
       prefix.push(item);
       if (!isRotation(item.move)) physicalPrefix++;
     }
     for (const candidate of knownLastLayerCandidates(recognitionPath, initialGrip, ownAlgs)) {
       const matched = matchSavedLastLayer(candidate, recognitionPath, llFrom, initialGrip);
       if (!matched) continue;
-      // A settled calibrated hold is stronger than algorithm familiarity. Candidate rotations are only
-      // notation when the corresponding physical transition had no reliable pose evidence.
+      // A settled calibrated hold is stronger than algorithm familiarity. Check every saved transition
+      // covered by a notation turn, including the pieces of a decomposed wide or slice turn.
       const contradictsPose = matched.some((turn) => {
-        const moveIndex = turn.last;
-        return !poseFallbackMoveIndices.includes(moveIndex) && moves[moveIndex] !== turn.grip;
+        for (let moveIndex = turn.first; moveIndex <= turn.last; moveIndex++) {
+          if (!poseFallbackMoveIndices.includes(moveIndex) && moves[moveIndex] !== turn.grip) return true;
+        }
+        return false;
       });
       if (contradictsPose) continue;
       const display = displayCandidate(candidate, matched, recognitionPath, startMs, confidence);
       const proposed = [...prefix, ...display];
       const notationKey = (list: readonly TimedMove[]) => list.map(({ move }) => `${move.family}${move.amount}`).join(' ');
-      if (notationKey(proposed) === notationKey(timed)) break;
+      if (notationKey(proposed) === notationKey(timed)) {
+        notationCandidateMatched = true;
+        break;
+      }
       try {
         if (!isSolved(applyMoves(scrambledFacelets(scramble), proposed.map(({ move }) => move)))) continue;
       } catch { continue; }
+      notationCandidateMatched = true;
       notationMoves = proposed;
       notationInferred = hasWeakLastLayerPose;
       break;
@@ -448,7 +489,9 @@ export function relabelCanonicalPath(
 
   return {
     moves: timed,
-    ...(notationMoves ? { notationMoves, notationInferred } : {}),
+    ...(notationMoves ? { notationMoves } : {}),
+    ...(notationCandidateMatched ? { notationCandidateMatched: true } : {}),
+    ...(notationMoves ? { notationInferred } : {}),
     replaySolved,
     canonicalTimesMs: canonical.moves.map(({ tMs }) => tMs),
     poseFallbackMoveIndices,
