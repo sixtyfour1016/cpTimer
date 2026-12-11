@@ -118,7 +118,7 @@ export function TopBar({
           href={homeHref}
           title="cpTimer: back to the timer"
         >
-          <img className="brand-mark" src="/brand-mark.svg" alt="" />
+          <img className="brand-mark" src="/icon.svg" alt="" />
           <span className="brand-name">cpTimer</span>
         </a>
         <div className="nav-links">
