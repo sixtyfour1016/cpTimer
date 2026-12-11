@@ -24,6 +24,7 @@ import { CuberPovSetup } from './CuberPovSetup.js';
 import { CENTRE_COLOUR, combine, gripOf, poseAt } from '../cube3d/pov.js';
 import { pairColourTags } from './pair-colours.js';
 import { legacyMovesToCanonicalPath, relabelCanonicalPath } from '../camera/canonical-pov.js';
+import { ReconstructionStatusNotices } from './ReconstructionStatusNotices.js';
 import { deriveSavedReconstructionPresentation } from './saved-reconstruction-presentation.js';
 import './SolveDialog.css';
 const ExportVideoDialog = lazy(() => import('./ExportVideoDialog.js').then(m => ({ default: m.ExportVideoDialog })));
@@ -375,10 +376,7 @@ export function SolveDialog(props: Props) {
                 </div>
                 {confirmedGrip ? <p className="muted recon-orient">Cuber POV: {CENTRE_COLOUR[confirmedGrip.top]} up · {CENTRE_COLOUR[confirmedGrip.front]} toward you</p>
                   : orientation && <p className="muted recon-orient">Inferred start: {orientation}</p>}
-                {shownSolve?.povRelabelStatus?.mode === 'notation-inferred' && <p className="muted recon-orient" role="status">Standard last-layer notation was inferred from the saved turns because pose evidence was weak; the cube replay and virtual pose still use the saved transitions and camera track.</p>}
-                {(shownSolve?.povRelabelStatus?.mode === 'pose-fallback' || shownSolve?.povRelabelStatus?.mode === 'legacy-replayed') && shownSolve.povRelabelStatus.fallbackMoveIndices.length > 0 && <p className="muted recon-orient" role="status">Pose did not establish a stable held grip for {shownSolve.povRelabelStatus.fallbackMoveIndices.length} move{shownSolve.povRelabelStatus.fallbackMoveIndices.length === 1 ? '' : 's'}; their notation keeps the last reliable grip.</p>}
-                {shownSolve?.povRelabelStatus?.mode === 'legacy' && <p className="muted recon-orient" role="status">This older reconstruction has no saved canonical transitions. Its existing moves were preserved and could not be relabeled.</p>}
-                {shownSolve?.povRelabelStatus?.mode === 'legacy-replayed' && <p className="muted recon-orient" role="status">Relabeled only from the saved move notation, not recovered from video. Historical merging may have removed intermediate turns; those were not reconstructed.</p>}
+                <ReconstructionStatusNotices status={shownSolve?.povRelabelStatus} />
                 <ul className="recon-list">
                   {reconLines.map((l) => (
                     <li key={l.key} className="recon-line">

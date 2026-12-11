@@ -3,8 +3,9 @@ import type { Move } from '@cube/contracts';
 import { cameraMove, startGripFor } from '@cube/decoder';
 import { applyMoves, formatAlg, invertAlg, parseAlg, ROTATIONS } from '@cube/engine';
 import { Quaternion, Vector3 } from 'three';
-import { gripOf, gripPose, mix, type PoseSample } from '../src/cube3d/pov.js';
+import { gripOf, gripPose, mix, poseAt, type PoseSample } from '../src/cube3d/pov.js';
 import { relabelCanonicalPath, type CanonicalVideoPath } from '../src/camera/canonical-pov.js';
+import { solvePovTrack } from '../src/camera/camera-pose-track.js';
 
 const SOLVED = 'UUUUUUUUURRRRRRRRRFFFFFFFFFDDDDDDDDDLLLLLLLLLBBBBBBBBB';
 const pairAlg = parseAlg("U R U' R'");
@@ -72,6 +73,46 @@ it('does not turn a held F2L trajectory into x regrips when continuous pitch mak
     .toBe(formatAlg(expectedHeld));
   expect(calibratedOnly.canonicalTimesMs).toEqual(path.moves.map(({ tMs }) => tMs));
   expect(calibratedOnly.replaySolved).toBe(true);
+});
+
+it('keeps a corroborated yaw crossing through an ambiguous turn between pose samples', () => {
+  const yellowUp = gripFor('D', 'F');
+  const regripped = gripFor('D', 'R');
+  expect(gripOf(gripPose(yellowUp))).toEqual({ top: 'D', front: 'F' });
+  expect(gripOf(gripPose(regripped)).top).toBe('D');
+  const alg = parseAlg("U R U' R'");
+  const times = [150, 220, 285, 350];
+  const scramble = formatAlg(invertAlg(alg));
+  const initialState = applyMoves(SOLVED, parseAlg(scramble));
+  const states = alg.reduce<string[]>((all, move) => [...all, applyMoves(all.at(-1)!, [move])], [initialState]);
+  const path: CanonicalVideoPath = {
+    moves: alg.map((move, index) => ({ move, tMs: times[index]!, rot: 0 })),
+    states,
+    solved: true,
+    startGrip: 0,
+    referenceTop: 'D',
+  };
+  const yaw = (fraction: number) => mix(gripPose(yellowUp), gripPose(regripped), fraction);
+  const hold = (tMs: number, grip: number): PoseSample => ({ tMs, q: gripPose(grip) });
+  const poses: PoseSample[] = [
+    ...[0, 80, 100].map((tMs) => hold(tMs, yellowUp)),
+    { tMs: 120, q: yaw(1 / 3) },
+    { tMs: 140, q: yaw(2 / 3) },
+    ...[160, 180, 200, 220, 260, 285, 350].map((tMs) => hold(tMs, regripped)),
+  ];
+
+  const replayTrack = solvePovTrack(poses, gripPose(yellowUp), null);
+  const replayPoseAtFirstTurn = poseAt(replayTrack, 150);
+  expect(replayPoseAtFirstTurn).toBeDefined();
+  expect(gripOf(replayPoseAtFirstTurn!).front).toBe(gripOf(gripPose(regripped)).front);
+
+  const result = relabelCanonicalPath(scramble, path, poses, gripPose(yellowUp), null);
+  const physical = result.moves.filter(({ endMs, move }) => endMs >= 0 && !['x', 'y', 'z'].includes(move.family));
+  expect(physical.map(({ move }) => move)).toEqual(alg.map((move) => cameraMove(move, regripped)));
+  expect(result.poseFallbackMoveIndices).toEqual([]);
+  expect(result.canonicalTimesMs).toEqual(times);
+  expect(physical.map(({ endMs }) => endMs)).toEqual(times);
+  expect(result.replaySolved).toBe(true);
 });
 
 it('uses solve-wide evidence to recover a settled y regrip after a long pose gap', () => {
